@@ -1,0 +1,83 @@
+[
+  {
+    "prompt": "The capital of France is",
+    "output": " Paris, a very old city.",
+    "prompt_token_ids": [
+      2,
+      133,
+      812,
+      9,
+      1470,
+      16
+    ],
+    "output_token_ids": [
+      2201,
+      6,
+      10,
+      182,
+      793,
+      343,
+      4
+    ]
+  },
+  {
+    "prompt": "Roses are red, violets are",
+    "output": " blue and sugar is sweet.",
+    "prompt_token_ids": [
+      2,
+      500,
+      18575,
+      32,
+      1275,
+      6,
+      748,
+      1020,
+      10219,
+      32
+    ],
+    "output_token_ids": [
+      2440,
+      8,
+      4696,
+      16,
+      4045,
+      4
+    ]
+  },
+  {
+    "prompt": "One plus one equals",
+    "output": " two.",
+    "prompt_token_ids": [
+      2,
+      3762,
+      2704,
+      65,
+      27601
+    ],
+    "output_token_ids": [
+      80,
+      4
+    ]
+  },
+  {
+    "prompt": "The sun rises in the",
+    "output": " east and sets in the west.",
+    "prompt_token_ids": [
+      2,
+      133,
+      3778,
+      10185,
+      11,
+      5
+    ],
+    "output_token_ids": [
+      3017,
+      8,
+      3880,
+      11,
+      5,
+      3072,
+      4
+    ]
+  }
+]

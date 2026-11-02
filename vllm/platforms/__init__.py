@@ -1,3 +1,5 @@
+from vllm import envs
+
 from .interface import _Backend  # noqa: F401
 from .interface import CpuArchEnum, Platform, PlatformEnum, UnspecifiedPlatform
 
@@ -91,7 +93,11 @@ try:
 except Exception:
     pass
 
-if is_tpu:
+if envs.VLLM_SIMULATOR:
+    # No real device is used, the CPU platform has the simplest settings
+    from .cpu import CpuPlatform
+    current_platform = CpuPlatform()
+elif is_tpu:
     # people might install pytorch built with cuda but run on tpu
     # so we need to check tpu first
     from .tpu import TpuPlatform
