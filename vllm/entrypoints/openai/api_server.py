@@ -674,6 +674,9 @@ async def run_server(args, **uvicorn_kwargs) -> None:
         model_config = await engine_client.get_model_config()
         init_app_state(engine_client, model_config, app.state, args)
 
+        # macOS can't bind the same port twice, so free it for uvicorn
+        sock.close()
+
         shutdown_task = await serve_http(
             app,
             host=args.host,

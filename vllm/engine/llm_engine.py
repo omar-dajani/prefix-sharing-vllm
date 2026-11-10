@@ -437,7 +437,10 @@ class LLMEngine:
         distributed_executor_backend = (
             engine_config.parallel_config.distributed_executor_backend)
         # Initialize the cluster and specify the executor class.
-        if isinstance(distributed_executor_backend, type):
+        if envs.VLLM_SIMULATOR:
+            from vllm.executor.simulator_executor import SimulatorExecutor
+            executor_class = SimulatorExecutor
+        elif isinstance(distributed_executor_backend, type):
             if not issubclass(distributed_executor_backend, ExecutorBase):
                 raise TypeError(
                     "distributed_executor_backend must be a subclass of "
