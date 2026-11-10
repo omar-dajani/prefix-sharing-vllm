@@ -8,7 +8,7 @@ This repo is vLLM (commit `94d545a1a18e20ea8763a6760194589b8a3c9065`) with some 
 ```
 uv venv .venv --python 3.12
 source .venv/bin/activate
-uv pip install -r requirements-common.txt torch==2.5.1 "transformers>=4.45.2,<4.48" pytest pytest-asyncio
+uv pip install -r requirements-common.txt torch==2.5.1 "transformers>=4.45.2,<4.48" pytest pytest-asyncio matplotlib
 VLLM_TARGET_DEVICE=empty uv pip install --no-deps -e .
 ```
 
@@ -56,6 +56,35 @@ python -m simulator_client.client --trace sharegpt_trace.json --output results.j
 ```
 
 `--rate` is how many conversations start per second. They start at random times (poisson process). A trace entry can also have a `send_time` in seconds, which is used instead. The next turn of a conversation is sent after the response to the previous one arrives. `results.json` has the send time, latency and token counts of every request.
+
+## Prefix sharing stats (milestone 2, task 2)
+
+Two more things make the replay realistic, because the simulator answers almost instantly:
+
+- GPU time: each step of the simulator waits `VLLM_SIMULATOR_DECODE_MS`, plus `VLLM_SIMULATOR_PREFILL_MS_PER_TOKEN` for every prompt token that was not in the prefix cache. We use 10 ms and 0.05 ms, about Llama-3.2-1B on one A100. Both are 0 by default.
+- User think time: `--think-time` in the client is the mean number of seconds a user waits before the next turn (exponential, default 0). We use 30 s.
+
+With `VLLM_SIMULATOR_STATS=stats.jsonl` the server writes one line per prefill (how many prompt tokens were in the cache) and one line per full block that was used (hit or computed, with the time). A block is named by a hash of its tokens and all tokens before it, like vLLM does. The client sends `X-Request-Id: conv<id>-turn<turn>` so the stats can be matched to a conversation. The stats assume chunked prefill is off, which is the default here.
+
+`simulator_client/run_experiment.sh` starts the server, runs the client and stops the server:
+
+```
+simulator_client/run_experiment.sh experiments/task2/single_turn --rate 5 --single-turn
+simulator_client/run_experiment.sh experiments/task2/multi_turn --rate 5 --think-time 30
+
+python -m simulator_client.analyze \
+    --stats experiments/task2/single_turn/stats.jsonl experiments/task2/multi_turn/stats.jsonl \
+    --labels single-turn multi-turn --output-dir experiments/task2/figures
+```
+
+`--single-turn` only sends the first turn of each conversation, so the same multi-turn trace works for both. The analysis needs `matplotlib`. It writes `summary.json` and these figures:
+
+- `hit_fraction_cdf.png`: fraction of each prompt found in the cache
+- `hits_per_block.png`: how many times each block was hit
+- `reuse_gap_cdf.png`: time between two uses of the same block
+- `hit_fraction_by_turn.png`: cached fraction of the prompt for each turn
+
+`summary.json` also has blocks that were computed again after being evicted, and whether hits came from the same conversation or another one.
 
 ## Tests
 

@@ -203,3 +203,7 @@ benchmarks/*.json
 # Linting
 actionlint
 shellcheck*/
+
+# Experiment outputs that are too large to commit
+experiments/**/stats.jsonl
+experiments/**/server.log

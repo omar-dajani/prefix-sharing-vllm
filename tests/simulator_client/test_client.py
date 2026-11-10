@@ -11,7 +11,8 @@ import requests
 from aiohttp import web
 
 from simulator_client.client import (MODEL, get_start_times,
-                                     load_conversations, run_client)
+                                     get_think_times, load_conversations,
+                                     run_client)
 from simulator_client.convert_sharegpt import convert
 
 def make_entry(conversation_id, turn, **extra):
@@ -33,6 +34,28 @@ def test_load_conversations_groups_and_orders_turns(tmp_path):
     assert len(conversations) == 2
     assert [e["turn"] for e in conversations[0]] == [0, 1]
     assert [e["conversation_id"] for e in conversations[1]] == [1]
+
+
+def test_load_conversations_single_turn(tmp_path):
+    entries = [make_entry(0, 1), make_entry(1, 0), make_entry(0, 0)]
+    trace = tmp_path / "trace.json"
+    trace.write_text(json.dumps(entries))
+
+    conversations = load_conversations(str(trace), single_turn=True)
+    assert [[e["turn"] for e in turns] for turns in conversations] == [[0],
+                                                                      [0]]
+
+
+def test_think_times():
+    conversations = [[make_entry(i, t) for t in range(3)] for i in range(500)]
+    think_times = get_think_times(conversations, 10, seed=0)
+    # No wait before the first turn
+    assert all(len(waits) == 2 for waits in think_times)
+    assert think_times == get_think_times(conversations, 10, seed=0)
+    mean = sum(map(sum, think_times)) / 1000
+    assert mean == pytest.approx(10, rel=0.1)
+
+    assert get_think_times(conversations, 0, seed=0)[0] == [0.0, 0.0]
 
 
 def test_start_times_are_poisson():
@@ -59,12 +82,14 @@ class FakeServer:
     def __init__(self, fail_on=None):
         self.fail_on = fail_on
         self.bodies = []
+        self.request_ids = []
         self.num_active = 0
         self.max_active = 0
 
     async def completions(self, request):
         body = await request.json()
         self.bodies.append(body)
+        self.request_ids.append(request.headers.get("X-Request-Id"))
         if body["prompt"] == self.fail_on:
             return web.json_response({"error": "failed"}, status=500)
         self.num_active += 1
@@ -77,7 +102,7 @@ class FakeServer:
             }})
 
 
-def replay(conversations, fail_on=None, rate=1000):
+def replay(conversations, fail_on=None, rate=1000, think_time=0.0):
     fake = FakeServer(fail_on)
 
     async def run():
@@ -90,7 +115,8 @@ def replay(conversations, fail_on=None, rate=1000):
         port = runner.addresses[0][1]
         try:
             return await run_client(conversations, f"http://127.0.0.1:{port}",
-                                    "model", rate, seed=0)
+                                    "model", rate, seed=0,
+                                    mean_think_time=think_time)
         finally:
             await runner.cleanup()
 
@@ -113,6 +139,21 @@ def test_next_turn_waits_for_the_previous_response():
     assert [r["turn"] for r in results] == [0, 1, 2]
     for before, after in zip(results, results[1:]):
         assert after["send_time"] >= before["send_time"] + before["latency"]
+
+
+def test_sends_request_ids():
+    conversations = [[make_entry(4, 0), make_entry(4, 1)]]
+    _, fake = replay(conversations)
+    assert fake.request_ids == ["conv4-turn0", "conv4-turn1"]
+
+
+def test_user_thinks_between_turns():
+    conversations = [[make_entry(0, 0), make_entry(0, 1)]]
+    results, _ = replay(conversations, think_time=0.5)
+    waits = get_think_times(conversations, 0.5, seed=0)[0]
+    first, second = results
+    assert second["send_time"] >= (first["send_time"] + first["latency"] +
+                                   waits[0])
 
 
 def test_conversations_run_at_the_same_time():

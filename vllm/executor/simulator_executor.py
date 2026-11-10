@@ -1,3 +1,5 @@
+import asyncio
+import time
 from typing import List, Set, Tuple
 
 from vllm import envs
@@ -24,8 +26,22 @@ class SimulatorExecutor(ExecutorBase):
         eos_token_id = self.model_config.hf_config.eos_token_id
         if isinstance(eos_token_id, list):
             eos_token_id = eos_token_id[0]
-        self.simulator = Simulator(envs.VLLM_SIMULATOR_TRACE, eos_token_id,
-                                   self.cache_config.block_size)
+        self.simulator = Simulator(
+            envs.VLLM_SIMULATOR_TRACE,
+            eos_token_id,
+            self.cache_config.block_size,
+            stats_path=envs.VLLM_SIMULATOR_STATS,
+            decode_ms=envs.VLLM_SIMULATOR_DECODE_MS,
+            prefill_ms_per_token=envs.VLLM_SIMULATOR_PREFILL_MS_PER_TOKEN)
+        self.last_step_end = 0.0
+
+    def get_wait_time(self, execute_model_req: ExecuteModelRequest) -> float:
+        """How long to wait so this step takes as long as on a GPU. The time
+        the engine spent since the last step (scheduling, processing the
+        outputs) counts as part of it."""
+        step_time = self.simulator.get_step_time(
+            execute_model_req.seq_group_metadata_list)
+        return max(0.0, step_time - (time.monotonic() - self.last_step_end))
 
     def determine_num_available_blocks(self) -> Tuple[int, int]:
         return self.simulator.num_gpu_blocks, 0
@@ -38,8 +54,13 @@ class SimulatorExecutor(ExecutorBase):
     def execute_model(
             self,
             execute_model_req: ExecuteModelRequest) -> List[SamplerOutput]:
-        return self.simulator.execute_model(
+        # Take as long as the GPU would, so time based things like LRU and
+        # the reuse gaps are realistic.
+        time.sleep(self.get_wait_time(execute_model_req))
+        outputs = self.simulator.execute_model(
             execute_model_req.seq_group_metadata_list)
+        self.last_step_end = time.monotonic()
+        return outputs
 
     def add_lora(self, lora_request: LoRARequest) -> bool:
         raise NotImplementedError("LoRA is not supported by the simulator")
@@ -78,4 +99,8 @@ class SimulatorExecutorAsync(SimulatorExecutor, ExecutorAsyncBase):
     async def execute_model_async(
             self,
             execute_model_req: ExecuteModelRequest) -> List[SamplerOutput]:
-        return self.execute_model(execute_model_req)
+        await asyncio.sleep(self.get_wait_time(execute_model_req))
+        outputs = self.simulator.execute_model(
+            execute_model_req.seq_group_metadata_list)
+        self.last_step_end = time.monotonic()
+        return outputs

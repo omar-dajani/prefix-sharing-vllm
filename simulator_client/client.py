@@ -9,8 +9,11 @@ import aiohttp
 MODEL = "unsloth/Llama-3.2-1B-Instruct"
 
 
-def load_conversations(trace_path):
-    """Groups the trace entries by conversation, turns in order."""
+def load_conversations(trace_path, single_turn=False):
+    """Groups the trace entries by conversation, turns in order.
+
+    With single_turn, only the first turn of each conversation is kept.
+    """
     with open(trace_path) as f:
         entries = json.load(f)
     conversations = {}
@@ -18,6 +21,8 @@ def load_conversations(trace_path):
         conversations.setdefault(entry["conversation_id"], []).append(entry)
     for turns in conversations.values():
         turns.sort(key=lambda entry: entry["turn"])
+        if single_turn:
+            del turns[1:]
     return list(conversations.values())
 
 
@@ -39,6 +44,28 @@ def get_start_times(conversations, rate, seed):
     return start_times
 
 
+def get_think_times(conversations, mean_think_time, seed):
+    """How long the user waits before each turn after the first one.
+
+    The ShareGPT trace has no timestamps, so the wait is exponential with the
+    given mean, in seconds.
+    """
+    rng = random.Random(seed + 1)
+    think_times = []
+    for turns in conversations:
+        think_times.append([
+            rng.expovariate(1 / mean_think_time) if mean_think_time else 0.0
+            for _ in turns[1:]
+        ])
+    return think_times
+
+
+def get_request_id(entry):
+    """Sent to the server, so its prefix cache stats can be matched to a
+    conversation and turn."""
+    return f"conv{entry['conversation_id']}-turn{entry['turn']}"
+
+
 async def send_request(session, url, model, entry, start):
     body = {
         "model": model,
@@ -52,7 +79,10 @@ async def send_request(session, url, model, entry, start):
         "send_time": time.monotonic() - start,
         "num_prompt_tokens": len(entry["prompt_token_ids"]),
     }
-    async with session.post(f"{url}/v1/completions", json=body) as response:
+    headers = {"X-Request-Id": get_request_id(entry)}
+    async with session.post(f"{url}/v1/completions",
+                            json=body,
+                            headers=headers) as response:
         record["status"] = response.status
         result = await response.json()
     record["latency"] = time.monotonic() - start - record["send_time"]
@@ -62,10 +92,13 @@ async def send_request(session, url, model, entry, start):
     return record
 
 
-async def run_conversation(session, url, model, turns, start_time, start):
+async def run_conversation(session, url, model, turns, start_time,
+                           think_times, start):
     await asyncio.sleep(max(0, start_time - (time.monotonic() - start)))
     records = []
-    for entry in turns:
+    for i, entry in enumerate(turns):
+        if i > 0:
+            await asyncio.sleep(think_times[i - 1])
         record = await send_request(session, url, model, entry, start)
         records.append(record)
         # The next turn needs this response, so stop if it failed
@@ -74,16 +107,27 @@ async def run_conversation(session, url, model, turns, start_time, start):
     return records
 
 
-async def run_client(conversations, url, model, rate, seed):
+async def run_client(conversations,
+                     url,
+                     model,
+                     rate,
+                     seed,
+                     mean_think_time=0.0):
     start_times = get_start_times(conversations, rate, seed)
+    think_times = get_think_times(conversations, mean_think_time, seed)
     start = time.monotonic()
-    connector = aiohttp.TCPConnector(limit=0)
+    # A new connection for every request. With think time a pooled connection
+    # can sit idle until the server closes it, and reusing it right then
+    # fails with ServerDisconnectedError.
+    connector = aiohttp.TCPConnector(limit=0, force_close=True)
     timeout = aiohttp.ClientTimeout(total=None)
     async with aiohttp.ClientSession(connector=connector,
                                      timeout=timeout) as session:
         results = await asyncio.gather(*[
-            run_conversation(session, url, model, turns, start_time, start)
-            for turns, start_time in zip(conversations, start_times)
+            run_conversation(session, url, model, turns, start_time,
+                             think_time, start)
+            for turns, start_time, think_time in zip(
+                conversations, start_times, think_times)
         ])
     return [record for records in results for record in records]
 
@@ -97,12 +141,17 @@ def main():
     parser.add_argument("--model", default=MODEL)
     parser.add_argument("--rate", type=float, default=1.0,
                         help="conversations started per second")
+    parser.add_argument("--think-time", type=float, default=0.0,
+                        help="mean seconds a user waits between turns")
+    parser.add_argument("--single-turn", action="store_true",
+                        help="only send the first turn of each conversation")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
-    conversations = load_conversations(args.trace)
+    conversations = load_conversations(args.trace, args.single_turn)
     results = asyncio.run(
-        run_client(conversations, args.url, args.model, args.rate, args.seed))
+        run_client(conversations, args.url, args.model, args.rate, args.seed,
+                   args.think_time))
     with open(args.output, "w") as f:
         json.dump(results, f)
 
