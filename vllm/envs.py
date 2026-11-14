@@ -74,6 +74,9 @@ if TYPE_CHECKING:
     VLLM_DISABLE_COMPILE_CACHE: bool = False
     VLLM_SIMULATOR: bool = False
     VLLM_SIMULATOR_TRACE: Optional[str] = None
+    VLLM_SIMULATOR_STATS: Optional[str] = None
+    VLLM_SIMULATOR_DECODE_MS: float = 0.0
+    VLLM_SIMULATOR_PREFILL_MS_PER_TOKEN: float = 0.0
 
 
 def get_default_cache_root():
@@ -476,6 +479,18 @@ environment_variables: Dict[str, Callable[[], Any]] = {
     # Path to the trace file used by the simulator.
     "VLLM_SIMULATOR_TRACE":
     lambda: os.getenv("VLLM_SIMULATOR_TRACE", None),
+
+    # If set, the simulator writes prefix cache stats to this jsonl file.
+    "VLLM_SIMULATOR_STATS":
+    lambda: os.getenv("VLLM_SIMULATOR_STATS", None),
+
+    # How long the simulator waits on each step, to act like a GPU. A step
+    # takes DECODE_MS, plus PREFILL_MS_PER_TOKEN for every prompt token that
+    # was not found in the prefix cache.
+    "VLLM_SIMULATOR_DECODE_MS":
+    lambda: float(os.getenv("VLLM_SIMULATOR_DECODE_MS", "0")),
+    "VLLM_SIMULATOR_PREFILL_MS_PER_TOKEN":
+    lambda: float(os.getenv("VLLM_SIMULATOR_PREFILL_MS_PER_TOKEN", "0")),
 }
 
 # end-env-vars-definition

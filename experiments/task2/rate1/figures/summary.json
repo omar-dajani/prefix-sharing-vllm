@@ -1,0 +1,102 @@
+{
+  "single-turn": {
+    "num_requests": 1000,
+    "num_preemptions": 0,
+    "token_hit_rate": 0.09926182888951636,
+    "median_request_hit_fraction": 0.3018867924528302,
+    "requests_with_no_hit": 0.001,
+    "num_blocks": 32256,
+    "blocks_never_hit": 0.9924665178571429,
+    "max_hits_per_block": 999,
+    "median_reuse_gap_s": 1.0033773183822632,
+    "num_recomputed_blocks": 372,
+    "hits_same_conversation": 0,
+    "hits_other_conversation": 1538,
+    "hit_fraction_by_turn": {
+      "0": [
+        0.3146440001036918,
+        1000
+      ]
+    }
+  },
+  "multi-turn": {
+    "num_requests": 3320,
+    "num_preemptions": 0,
+    "token_hit_rate": 0.713693381845604,
+    "median_request_hit_fraction": 0.852896174863388,
+    "requests_with_no_hit": 0.00030120481927710846,
+    "num_blocks": 81934,
+    "blocks_never_hit": 0.4389264529987551,
+    "max_hits_per_block": 3319,
+    "median_reuse_gap_s": 19.056604862213135,
+    "num_recomputed_blocks": 18603,
+    "hits_same_conversation": 98596,
+    "hits_other_conversation": 5035,
+    "hit_fraction_by_turn": {
+      "0": [
+        0.30208802724692,
+        1000
+      ],
+      "1": [
+        0.697794597486032,
+        738
+      ],
+      "2": [
+        0.7668185458617865,
+        544
+      ],
+      "3": [
+        0.8041948576280554,
+        414
+      ],
+      "4": [
+        0.8040591570871188,
+        259
+      ],
+      "5": [
+        0.8580636809807224,
+        150
+      ],
+      "6": [
+        0.8051847592320651,
+        87
+      ],
+      "7": [
+        0.8288688006394138,
+        49
+      ],
+      "8": [
+        0.8971831748017123,
+        27
+      ],
+      "9": [
+        0.8639188082320133,
+        18
+      ],
+      "10": [
+        0.8319557020233671,
+        14
+      ],
+      "11": [
+        0.8637055321627353,
+        9
+      ],
+      "12": [
+        0.9665148388926521,
+        5
+      ],
+      "13": [
+        0.95974524321312,
+        3
+      ],
+      "14": [
+        0.9781682037909796,
+        2
+      ],
+      "15": [
+        0.9780730897009967,
+        1
+      ]
+    }
+  }
+}
