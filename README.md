@@ -88,6 +88,26 @@ We ran this with `--rate 5` and `--rate 1` (conversations per second), in `exper
 
 `summary.json` also has blocks that were computed again after being evicted, and whether hits came from the same conversation or another one.
 
+### Changing the cache settings
+
+The script passes `SERVER_ARGS` on to the server, so the cache size and block size can be changed without touching the code. Use the same client options as task 2 (`--rate 1 --think-time 30`) so the results can be compared.
+
+```
+# Cache size: number of KV cache blocks (the default is 8192)
+SERVER_ARGS="--num-gpu-blocks-override 16384" \
+    simulator_client/run_experiment.sh experiments/task3/blocks16k --rate 1 --think-time 30
+
+# Block size: tokens per block (the default is 16)
+SERVER_ARGS="--block-size 32 --num-gpu-blocks-override 4096" \
+    simulator_client/run_experiment.sh experiments/task3/bs32 --rate 1 --think-time 30
+```
+
+With Llama-3.2-1B one token of KV cache is 32 KB, so 8192 blocks of 16 tokens is 4 GB. When changing the block size, change the number of blocks too if the total memory should stay the same, like 4096 blocks of 32 tokens above.
+
+The other settings of the script are environment variables as well: `TRACE`, `MODEL`, `PORT`, `DECODE_MS` and `PREFILL_MS_PER_TOKEN`. To run several experiments at the same time, give each one its own `PORT`.
+
+The eviction policy can't be changed this way, vLLM only has LRU (`vllm/core/evictor.py`).
+
 ## Tests
 
 ```
