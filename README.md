@@ -69,13 +69,15 @@ With `VLLM_SIMULATOR_STATS=stats.jsonl` the server writes one line per prefill (
 `simulator_client/run_experiment.sh` starts the server, runs the client and stops the server:
 
 ```
-simulator_client/run_experiment.sh experiments/task2/single_turn --rate 5 --single-turn
-simulator_client/run_experiment.sh experiments/task2/multi_turn --rate 5 --think-time 30
+simulator_client/run_experiment.sh experiments/task2/rate5/single_turn --rate 5 --single-turn
+simulator_client/run_experiment.sh experiments/task2/rate5/multi_turn --rate 5 --think-time 30
 
 python -m simulator_client.analyze \
-    --stats experiments/task2/single_turn/stats.jsonl experiments/task2/multi_turn/stats.jsonl \
-    --labels single-turn multi-turn --output-dir experiments/task2/figures
+    --stats experiments/task2/rate5/single_turn/stats.jsonl experiments/task2/rate5/multi_turn/stats.jsonl \
+    --labels single-turn multi-turn --output-dir experiments/task2/rate5/figures
 ```
+
+We ran this with `--rate 5` and `--rate 1` (conversations per second), in `experiments/task2/rate5` and `experiments/task2/rate1`. `experiments/task2/figures` compares all four runs.
 
 `--single-turn` only sends the first turn of each conversation, so the same multi-turn trace works for both. The analysis needs `matplotlib`. It writes `summary.json` and these figures:
 
