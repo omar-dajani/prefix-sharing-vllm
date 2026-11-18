@@ -1,8 +1,8 @@
 import enum
 import heapq
+import os
 from abc import ABC, abstractmethod
 from typing import Dict, List, Tuple
-
 
 class EvictionPolicy(enum.Enum):
     """Enum for eviction policy used by make_evictor to instantiate the correct
@@ -147,7 +147,65 @@ class LRUEvictor(Evictor):
         return len(self.free_table)
 
 
+class FIFOEvictor(Evictor):
+    """
+    Evicts in a strict First-In-First-Out order based on initial block creation time.
+    """
+    def __init__(self):
+        self.free_table: Dict[int, BlockMetaData] = {}
+        self.priority_queue = []
+        self.counter = 0
+        self.creation_order: Dict[int, int] = {}
+    @property
+    def num_blocks(self) -> int:
+        return len(self.free_table)
+
+    def __contains__(self, block_id: int) -> bool:
+        return block_id in self.free_table
+
+    def evict(self) -> Tuple[int, int]:
+        if not self.free_table:
+            raise ValueError("No usable cache memory left")
+
+        while self.priority_queue:
+            order, block_id, content_hash = heapq.heappop(self.priority_queue)
+
+            # Verify the block is still valid and hasn't been reallocated
+            if (block_id in self.free_table and
+                self.free_table[block_id].content_hash == content_hash and
+                self.free_table[block_id].last_accessed == float(order)):
+
+                self.free_table.pop(block_id)
+                self.creation_order.pop(content_hash, None)
+                return block_id, content_hash
+
+        raise ValueError("No usable cache memory left")
+
+    def add(self, block_id: int, content_hash: int, num_hashed_tokens: int, last_accessed: float):
+        # Assign an immutable order the first time this hash enters the evictor
+        if content_hash not in self.creation_order:
+            self.creation_order[content_hash] = self.counter
+            self.counter += 1
+
+        order = self.creation_order[content_hash]
+
+        # We store our creation order in the 'last_accessed' field of BlockMetaData
+        self.free_table[block_id] = BlockMetaData(content_hash, num_hashed_tokens, float(order))
+        heapq.heappush(self.priority_queue, (order, block_id, content_hash))
+
+    def update(self, block_id: int, last_accessed: float):
+        # FIFO ignores subsequent cache hits. Do nothing.
+        pass
+
+    def remove(self, block_id: int):
+        if block_id in self.free_table:
+            self.free_table.pop(block_id)
+            # We do not pop from creation_order here; if it gets added back (freed again),
+            # it must retain its original creation order.
+
 def make_evictor(eviction_policy: EvictionPolicy) -> Evictor:
+    if os.environ.get("VLLM_EVICTION_POLICY") == "FIFO":
+        return FIFOEvictor()
     if eviction_policy == EvictionPolicy.LRU:
         return LRUEvictor()
     else:
