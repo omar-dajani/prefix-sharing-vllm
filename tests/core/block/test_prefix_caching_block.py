@@ -756,6 +756,44 @@ class TestPrefixCachingBlockAllocator:
         # despite having the newer timestamp.
         assert new_chain[0].block_id == second_id
 
+    @staticmethod
+    def test_fifo_eviction_order():
+        """FIFO evicts the block that was cached first, even if it is hit
+        more often."""
+        block_size = 16
+        allocator = PrefixCachingBlockAllocator(num_blocks=2,
+                                                block_size=block_size,
+                                                eviction_policy="fifo")
+        first_tokens = list(range(0, block_size))
+        second_tokens = list(range(block_size, 2 * block_size))
+
+        first = allocator.allocate_immutable_block(prev_block=None,
+                                                   token_ids=first_tokens)
+        allocator.mark_blocks_as_accessed([first.block_id], 10)
+        first_id = first.block_id
+        allocator.free(first)
+
+        second = allocator.allocate_immutable_block(prev_block=None,
+                                                    token_ids=second_tokens)
+        allocator.mark_blocks_as_accessed([second.block_id], 20)
+        second_id = second.block_id
+        allocator.free(second)
+
+        # Hit the first block again later, LRU would now keep it.
+        for _ in range(3):
+            reused = allocator.allocate_immutable_block(
+                prev_block=None, token_ids=first_tokens)
+            assert reused.block_id == first_id
+            allocator.mark_blocks_as_accessed([first_id], 30)
+            allocator.free(reused)
+
+        new_block = allocator.allocate_immutable_block(
+            prev_block=None,
+            token_ids=list(range(2 * block_size, 3 * block_size)))
+        assert new_block.block_id == first_id
+        assert allocator.evictor.num_blocks == 1
+        assert second_id in allocator.evictor
+
     # Test case for cache mertics
     @staticmethod
     def test_metric():

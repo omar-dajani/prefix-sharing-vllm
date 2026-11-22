@@ -109,7 +109,7 @@ class PrefixCachingBlockAllocator(BlockAllocator):
         # Evitor used to maintain how we want to handle those computed blocks
         # if we find memory pressure is high.
 
-        # Converts string eviction policy ("lru" or "lfu") -> EvictionPolicy.LRU or EvictionPolicy.LFU
+        # Converts a string eviction policy ("lru", "lfu" or "fifo") to the enum
         if isinstance(eviction_policy, str):
             eviction_policy = EvictionPolicy[eviction_policy.upper()]
 

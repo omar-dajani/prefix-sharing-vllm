@@ -1,6 +1,7 @@
 import pytest
 
-from vllm.core.evictor import EvictionPolicy, LFUEvictor, make_evictor
+from vllm.core.evictor import (EvictionPolicy, FIFOEvictor, LFUEvictor,
+                               make_evictor)
 
 def test_lfu_evicts_least_frequently_used_block():
     evictor = LFUEvictor()
@@ -72,3 +73,85 @@ def test_make_evictor_creates_lfu():
     evictor = make_evictor(EvictionPolicy.LFU)
 
     assert isinstance(evictor, LFUEvictor)
+
+
+def test_lfu_update_changes_tie_break():
+    evictor = LFUEvictor()
+
+    evictor.add(1, 101, 16, 1.0, 2)
+    evictor.add(2, 102, 16, 2.0, 2)
+    # Block 1 is accessed again while in the evictor, so it is now newer.
+    evictor.update(1, 3.0)
+
+    assert evictor.evict() == (2, 102)
+    assert evictor.evict() == (1, 101)
+
+
+def test_lfu_skips_removed_and_readded_blocks():
+    evictor = LFUEvictor()
+
+    evictor.add(1, 101, 16, 1.0, 0)
+    evictor.add(2, 102, 16, 2.0, 1)
+    # Block 1 is hit, then freed again with a higher count.
+    evictor.remove(1)
+    evictor.add(1, 101, 16, 3.0, 5)
+
+    assert evictor.evict() == (2, 102)
+    assert evictor.evict() == (1, 101)
+    assert evictor.num_blocks == 0
+
+
+def test_fifo_evicts_first_inserted_and_ignores_hits():
+    evictor = FIFOEvictor()
+
+    evictor.add(1, 101, 16, 1.0, 0)
+    evictor.add(2, 102, 16, 2.0, 0)
+    evictor.add(3, 103, 16, 3.0, 0)
+    # Block 1 is hit and freed again later: it keeps its position.
+    evictor.remove(1)
+    evictor.add(1, 101, 16, 10.0, 1)
+    evictor.update(2, 20.0)
+
+    assert evictor.evict() == (1, 101)
+    assert evictor.evict() == (2, 102)
+    assert evictor.evict() == (3, 103)
+
+
+def test_fifo_evicts_tail_of_a_sequence_first():
+    evictor = FIFOEvictor()
+
+    # Blocks of one request are freed first to last with the same time.
+    evictor.add(1, 101, 16, 1.0, 0)
+    evictor.add(2, 102, 32, 1.0, 0)
+    evictor.add(3, 103, 48, 1.0, 0)
+
+    assert evictor.evict() == (3, 103)
+    assert evictor.evict() == (2, 102)
+    assert evictor.evict() == (1, 101)
+
+
+def test_fifo_recomputed_content_gets_new_position():
+    evictor = FIFOEvictor()
+
+    evictor.add(1, 101, 16, 1.0, 0)
+    evictor.add(2, 102, 16, 2.0, 0)
+    assert evictor.evict() == (1, 101)
+
+    # The same content is computed again into block 1 later.
+    evictor.add(1, 101, 16, 5.0, 0)
+    assert evictor.evict() == (2, 102)
+    assert evictor.evict() == (1, 101)
+
+
+def test_fifo_remove_unknown_block_raises_error():
+    with pytest.raises(ValueError):
+        FIFOEvictor().remove(99)
+
+
+def test_fifo_evict_empty_cache_raises_error():
+    with pytest.raises(ValueError, match="No usable cache memory left"):
+        FIFOEvictor().evict()
+
+
+def test_make_evictor_creates_fifo():
+    assert isinstance(make_evictor(EvictionPolicy.FIFO), FIFOEvictor)

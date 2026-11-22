@@ -46,7 +46,7 @@ class CpuGpuBlockAllocator(DeviceAwareBlockAllocator):
                 memory.
             block_size (int): The size of each block in number of tokens.
             eviction_policy (str): The prefix-cache eviction policy.
-                Supported values are "lru" and "lfu".
+                Supported values are "lru", "lfu" and "fifo".
 
         Returns:
             DeviceAwareBlockAllocator: A CpuGpuBlockAllocator instance with the

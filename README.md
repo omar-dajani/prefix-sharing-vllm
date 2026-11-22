@@ -106,37 +106,36 @@ With Llama-3.2-1B one token of KV cache is 32 KB, so 8192 blocks of 16 tokens is
 
 The other settings of the script are environment variables as well: `TRACE`, `MODEL`, `PORT`, `DECODE_MS` and `PREFILL_MS_PER_TOKEN`. To run several experiments at the same time, give each one its own `PORT`.
 
-The eviction policy can't be changed this way, vLLM only has LRU (`vllm/core/evictor.py`).
+The eviction policy is a server argument too, see [Changing the eviction policy](#changing-the-eviction-policy).
 
 ## Tests
 
 ```
-VLLM_SIMULATOR=1 python -m pytest tests/simulator tests/simulator_client -v
+VLLM_SIMULATOR=1 python -m pytest tests/simulator tests/simulator_client tests/core/test_evictor.py -v
 ```
 
 The model is only used for its config and tokenizer, so the first run needs internet to download them.
 
-## Tune Cache Parameters & Added LFU Eviction Policy (Milestone 2, Task 3)
+## Eviction policies (milestone 2, task 3)
 
-### Changing The Eviction Policy
+### Changing the eviction policy
 
-The vLLM prefix cache has two eviction policies:
+vLLM only had LRU, we added LFU and FIFO (`vllm/core/evictor.py`). Choose one with `--eviction-policy` (`lru`, `lfu` or `fifo`, the default is `lru`):
 
-- LRU (Least Recently Used): evicts the cached block that was accessed least recently.
-- LFU (Least Frequently Used): evicts the cached block with the lowest recorded reuse count. When multiple blocks have the same reuse count, the least recently accessed block is evicted first.
+- LRU (least recently used): evicts the block that was used the longest time ago.
+- LFU (least frequently used): evicts the block with the fewest cache hits. A block's hit count goes back to 0 when it is evicted. Ties go to the least recently used block.
+- FIFO (first in, first out): evicts the block that was added to the cache first, and ignores hits. A block is added when the request that computed it finishes.
 
-LRU is the default eviction policy.
+When several blocks tie, all three evict the last block of a sequence first. Evicting the first one would make the rest of the sequence useless, because a prefix match stops at the first missing block.
 
-An eviction policy can be selected by using the --eviction-policy server argument.
-
-To run an experiment using LFU:
-SERVER_ARGS="--eviction-policy lfu" \
+```
+SERVER_ARGS="--eviction-policy lfu --swap-space 0" \
     simulator_client/run_experiment.sh experiments/task3/lfu --rate 1 --think-time 30
 
-To explicitly use LRU:
-SERVER_ARGS="--eviction-policy lru" \
-    simulator_client/run_experiment.sh experiments/task3/lru --rate 1 --think-time 30
+SERVER_ARGS="--eviction-policy fifo --swap-space 0" \
+    simulator_client/run_experiment.sh experiments/task3/fifo --rate 1 --think-time 30
+```
 
-If --eviction-policy is omitted, then LRU is used by default.
+`--swap-space 0` stops vLLM from reserving 4 GB of CPU memory for swapping, which we don't use. Without it, a few servers at the same time can run out of memory.
 
-The eviction policy is implemented in vllm/core/evictor.py and passed through the engine configuration, scheduler, and prefix-caching block allocator.
+The results in `experiments/task3/lru` and `experiments/task3/fifo` were made before these changes, with an older FIFO that evicted the first block of a sequence first, so `experiments/task3/fifo` needs to be run again.
