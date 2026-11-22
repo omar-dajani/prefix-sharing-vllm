@@ -9,6 +9,7 @@ class EvictionPolicy(enum.Enum):
        Evictor subclass.
     """
     LRU = enum.auto()
+    LFU = enum.auto()
 
 
 class Evictor(ABC):
@@ -33,7 +34,7 @@ class Evictor(ABC):
 
     @abstractmethod
     def add(self, block_id: int, content_hash: int, num_hashed_tokens: int,
-            last_accessed: float):
+            last_accessed: float, access_count: int):
         """Adds block to the evictor, making it a candidate for eviction"""
         pass
 
@@ -62,10 +63,11 @@ class BlockMetaData:
     """
 
     def __init__(self, content_hash: int, num_hashed_tokens: int,
-                 last_accessed: float):
+                 last_accessed: float, access_count: int):
         self.content_hash = content_hash
         self.num_hashed_tokens = num_hashed_tokens
         self.last_accessed = last_accessed
+        self.access_count = access_count
 
 
 class LRUEvictor(Evictor):
@@ -108,10 +110,11 @@ class LRUEvictor(Evictor):
         raise ValueError("No usable cache memory left")
 
     def add(self, block_id: int, content_hash: int, num_hashed_tokens: int,
-            last_accessed: float):
+            last_accessed: float, access_count: int):
         self.free_table[block_id] = BlockMetaData(content_hash,
                                                   num_hashed_tokens,
-                                                  last_accessed)
+                                                  last_accessed,
+                                                  access_count)
         heapq.heappush(
             self.priority_queue,
             (last_accessed, -num_hashed_tokens, block_id, content_hash))
@@ -146,9 +149,65 @@ class LRUEvictor(Evictor):
     def num_blocks(self) -> int:
         return len(self.free_table)
 
+class LFUEvictor(Evictor):
+    """Evicts the least frequently used cache block.
+
+    If multiple blocks have the same access frequency,
+    the least recently accessed block is evicted first.
+    """
+
+    def __init__(self):
+        self.free_table: Dict[int, BlockMetaData] = {}
+
+    def __contains__(self, block_id: int) -> bool:
+        return block_id in self.free_table
+
+    def evict(self) -> Tuple[int, int]:
+        if not self.free_table:
+            raise ValueError("No usable cache memory left")
+
+        # Select the block with the lowest frequency.
+        # Break ties using the oldest access timestamp.
+        block_id, metadata = min(
+            self.free_table.items(),
+            key=lambda item: (
+                item[1].access_count,
+                item[1].last_accessed,
+                -item[1].num_hashed_tokens,
+                item[0],
+            ),
+        )
+
+        self.free_table.pop(block_id)
+        return block_id, metadata.content_hash
+
+    def add(self, block_id: int, content_hash: int,
+            num_hashed_tokens: int, last_accessed: float,
+            access_count: int):
+        self.free_table[block_id] = BlockMetaData(
+            content_hash,
+            num_hashed_tokens,
+            last_accessed,
+            access_count,
+        )
+
+    def update(self, block_id: int, last_accessed: float):
+        self.free_table[block_id].last_accessed = last_accessed
+
+    def remove(self, block_id: int):
+        if block_id not in self.free_table:
+            raise ValueError(
+                "Attempting to remove block that's not in the evictor")
+        self.free_table.pop(block_id)
+
+    @property
+    def num_blocks(self) -> int:
+        return len(self.free_table)
 
 def make_evictor(eviction_policy: EvictionPolicy) -> Evictor:
     if eviction_policy == EvictionPolicy.LRU:
         return LRUEvictor()
+    elif eviction_policy == EvictionPolicy.LFU:
+        return LFUEvictor()
     else:
         raise ValueError(f"Unknown cache eviction policy: {eviction_policy}")

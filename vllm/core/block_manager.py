@@ -55,6 +55,8 @@ class SelfAttnBlockSpaceManager(BlockSpaceManager):
             window. Defaults to None.
         enable_caching (bool, optional): Flag indicating whether caching is
             enabled. Defaults to False.
+        eviction_policy (str, optional): Prefix cache eviction policy.
+            Defaults to "lru".
     """
 
     def __init__(
@@ -65,6 +67,7 @@ class SelfAttnBlockSpaceManager(BlockSpaceManager):
         watermark: float = 0.01,
         sliding_window: Optional[int] = None,
         enable_caching: bool = False,
+        eviction_policy: str = "lru",
     ) -> None:
         self.block_size = block_size
         self.num_total_gpu_blocks = num_gpu_blocks
@@ -95,6 +98,7 @@ class SelfAttnBlockSpaceManager(BlockSpaceManager):
             num_gpu_blocks=num_gpu_blocks,
             num_cpu_blocks=num_cpu_blocks,
             block_size=block_size,
+            eviction_policy=eviction_policy,
         )
 
         self.block_tables: Dict[SeqId, BlockTable] = {}

@@ -115,3 +115,28 @@ VLLM_SIMULATOR=1 python -m pytest tests/simulator tests/simulator_client -v
 ```
 
 The model is only used for its config and tokenizer, so the first run needs internet to download them.
+
+## Tune Cache Parameters & Added LFU Eviction Policy (Milestone 2, Task 3)
+
+### Changing The Eviction Policy
+
+The vLLM prefix cache has two eviction policies:
+
+- LRU (Least Recently Used): evicts the cached block that was accessed least recently.
+- LFU (Least Frequently Used): evicts the cached block with the lowest recorded reuse count. When multiple blocks have the same reuse count, the least recently accessed block is evicted first.
+
+LRU is the default eviction policy.
+
+An eviction policy can be selected by using the --eviction-policy server argument.
+
+To run an experiment using LFU:
+SERVER_ARGS="--eviction-policy lfu" \
+    simulator_client/run_experiment.sh experiments/task3/lfu --rate 1 --think-time 30
+
+To explicitly use LRU:
+SERVER_ARGS="--eviction-policy lru" \
+    simulator_client/run_experiment.sh experiments/task3/lru --rate 1 --think-time 30
+
+If --eviction-policy is omitted, then LRU is used by default.
+
+The eviction policy is implemented in vllm/core/evictor.py and passed through the engine configuration, scheduler, and prefix-caching block allocator.

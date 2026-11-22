@@ -947,6 +947,7 @@ class CacheConfig:
             prefix caching enabled.
         enable_prefix_caching: Whether to enable prefix caching.
         cpu_offload_gb: Size of the CPU offload buffer in GiB.
+        eviction_policy: Prefix cache eviction policy ("lru" or "lfu").
     """
 
     def compute_hash(self) -> str:
@@ -978,6 +979,7 @@ class CacheConfig:
         sliding_window: Optional[int] = None,
         enable_prefix_caching: bool = False,
         cpu_offload_gb: float = 0,
+        eviction_policy: str = "lru",
     ) -> None:
         self.block_size = block_size
         self.gpu_memory_utilization = gpu_memory_utilization
@@ -988,10 +990,12 @@ class CacheConfig:
         self.sliding_window = sliding_window
         self.enable_prefix_caching = enable_prefix_caching
         self.cpu_offload_gb = cpu_offload_gb
+        self.eviction_policy = eviction_policy
 
         self._verify_args()
         self._verify_cache_dtype()
         self._verify_prefix_caching()
+        self._verify_eviction_policy()
 
         # Will be set after profiling.
         self.num_gpu_blocks: Optional[int] = None
@@ -1032,6 +1036,12 @@ class CacheConfig:
             raise NotImplementedError(
                 "Prefix caching is not supported with sliding window. "
                 "Run with --disable-sliding-window to use prefix caching.")
+
+    def _verify_eviction_policy(self) -> None:
+        if self.eviction_policy not in ("lru", "lfu"):
+            raise ValueError(
+                f"Unknown eviction policy: {self.eviction_policy}. "
+                "Supported policies are 'lru' and 'lfu'.")
 
     def verify_with_parallel_config(
         self,

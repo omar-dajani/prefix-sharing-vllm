@@ -114,6 +114,9 @@ class EngineArgs:
     max_parallel_loading_workers: Optional[int] = None
     block_size: Optional[int] = None
     enable_prefix_caching: Optional[bool] = None
+
+    # Default value for eviction policy
+    eviction_policy: str = 'lru'
     disable_sliding_window: bool = False
     use_v2_block_manager: bool = True
     swap_space: float = 4  # GiB
@@ -442,6 +445,14 @@ class EngineArgs:
             help="Enables automatic prefix caching. "
             "Use --no-enable-prefix-caching to disable explicitly.",
         )
+
+        # Added argument for selecting vLLM eviction policy
+        parser.add_argument("--eviction-policy",
+            type=str,
+            choices=["lru", "lfu"],
+            default=EngineArgs.eviction_policy,
+            help="Prefix cache eviction policy (lru or lfu).")
+
         parser.add_argument('--disable-sliding-window',
                             action='store_true',
                             help='Disables sliding window, '
@@ -1060,6 +1071,7 @@ class EngineArgs:
             sliding_window=model_config.get_sliding_window(),
             enable_prefix_caching=self.enable_prefix_caching,
             cpu_offload_gb=self.cpu_offload_gb,
+            eviction_policy=self.eviction_policy,
         )
         parallel_config = ParallelConfig(
             pipeline_parallel_size=self.pipeline_parallel_size,

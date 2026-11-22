@@ -66,7 +66,7 @@ class PrefixCachingBlockAllocator(BlockAllocator):
         num_blocks: int,
         block_size: int,
         block_ids: Optional[Iterable[int]] = None,
-        eviction_policy: EvictionPolicy = EvictionPolicy.LRU,
+        eviction_policy: EvictionPolicy | str = EvictionPolicy.LRU,
     ):
         if block_ids is None:
             block_ids = range(num_blocks)
@@ -84,8 +84,11 @@ class PrefixCachingBlockAllocator(BlockAllocator):
 
         # Used to track status of each physical block id
         self._block_tracker: Dict[BlockId, BlockTracker] = {}
+        # Track how frequently each physical block is accessed (LFU).
+        self._block_access_counts: Dict[BlockId, int] = {}
         for block_id in block_ids:
             self._block_tracker[block_id] = BlockTracker()
+            self._block_access_counts[block_id] = 0
 
         # Pre-allocate "num_blocks * extra_factor" block objects.
         # The "* extra_factor" is a buffer to allow more block objects
@@ -105,6 +108,11 @@ class PrefixCachingBlockAllocator(BlockAllocator):
 
         # Evitor used to maintain how we want to handle those computed blocks
         # if we find memory pressure is high.
+
+        # Converts string eviction policy ("lru" or "lfu") -> EvictionPolicy.LRU or EvictionPolicy.LFU
+        if isinstance(eviction_policy, str):
+            eviction_policy = EvictionPolicy[eviction_policy.upper()]
+
         self.evictor: Evictor = make_evictor(eviction_policy)
 
         # We share the refcounter between allocators. This allows us to promote
@@ -231,6 +239,9 @@ class PrefixCachingBlockAllocator(BlockAllocator):
         block_id = block.block_id
         assert block_id is not None
 
+        # Count each reuse of an existing cached block.
+        self._block_access_counts[block_id] += 1
+
         refcount = self._refcounter.incr(block_id)
         if refcount == 1:
             # In case a cached block was evicted, restore its tracking
@@ -259,7 +270,8 @@ class PrefixCachingBlockAllocator(BlockAllocator):
         # Add the cached block to the evictor
         # (This keeps the cached block around so it can be reused)
         self.evictor.add(block_id, block.content_hash, block.num_tokens_total,
-                         self._block_tracker[block_id].last_accessed)
+                         self._block_tracker[block_id].last_accessed,
+                         self._block_access_counts[block_id])
 
         # Stop tracking the block
         self._untrack_block_id(block_id)
@@ -325,6 +337,9 @@ class PrefixCachingBlockAllocator(BlockAllocator):
         assert _block_id == block_id
 
         self._cached_blocks.pop(content_hash_to_evict)
+
+        # Reset LFU frequency because this block will hold new content.
+        self._block_access_counts[block_id] = 0
 
         self._refcounter.incr(block_id)
         self._track_block_id(block_id, computed=False)

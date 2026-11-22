@@ -686,6 +686,76 @@ class TestPrefixCachingBlockAllocator:
 
         assert new_block[0].block_id == last_block_id
 
+    @staticmethod
+    def test_lfu_eviction_order():
+        """LFU should evict the least frequently reused cached block"""
+
+        block_size = 16
+        allocator = PrefixCachingBlockAllocator(
+            num_blocks = 2,
+            block_size=block_size,
+            eviction_policy="lfu",
+        )
+
+        first_tokens = list(range(0, block_size))
+        second_tokens = list(range(block_size, 2 * block_size))
+
+        # Create two distinct cached blocks.
+        first_chain = TestPrefixCachingBlockAllocator.create_immutable_chain(
+            block_size=block_size,
+            token_ids=first_tokens,
+            allocator=allocator,
+        )
+        second_chain = TestPrefixCachingBlockAllocator.create_immutable_chain(
+            block_size=block_size,
+            token_ids=second_tokens,
+            allocator=allocator,
+        )
+
+        first_id = first_chain[0].block_id
+        second_id = second_chain[0].block_id
+        assert first_id is not None
+        assert second_id is not None
+
+        # Reuse the first cached block three times.
+        for _ in range(3):
+            reused = allocator.allocate_immutable_block(
+                prev_block=None,
+                token_ids=first_tokens,
+            )
+            assert reused.block_id == first_id
+            allocator.free(reused)
+
+        # Reuse the second cached block only once.
+        reused = allocator.allocate_immutable_block(
+            prev_block=None,
+            token_ids=second_tokens,
+        )
+
+        assert reused.block_id == second_id
+        allocator.free(reused)
+
+        # Give the first block an older timestamp.
+        allocator.mark_blocks_as_accessed([first_id], 10)
+        allocator.mark_blocks_as_accessed([second_id], 20)
+
+        # Free the original references so both blocks become evictable.
+        allocator.free(first_chain[0])
+        allocator.free(second_chain[0])
+
+        assert allocator.evictor.num_blocks == 2
+
+        # Force an eviction with a third distinct block.
+        new_chain = TestPrefixCachingBlockAllocator.create_immutable_chain(
+            block_size=block_size,
+            token_ids=list(range(2 * block_size, 3 * block_size)),
+            allocator=allocator,
+        )
+
+        # LFU evicts the second block: it had fewer actual cache reuses,
+        # despite having the newer timestamp.
+        assert new_chain[0].block_id == second_id
+
     # Test case for cache mertics
     @staticmethod
     def test_metric():
