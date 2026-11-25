@@ -102,7 +102,8 @@ class FakeServer:
             }})
 
 
-def replay(conversations, fail_on=None, rate=1000, think_time=0.0):
+def replay(conversations, fail_on=None, rate=1000, think_time=0.0,
+           time_scale=1.0):
     fake = FakeServer(fail_on)
 
     async def run():
@@ -116,7 +117,8 @@ def replay(conversations, fail_on=None, rate=1000, think_time=0.0):
         try:
             return await run_client(conversations, f"http://127.0.0.1:{port}",
                                     "model", rate, seed=0,
-                                    mean_think_time=think_time)
+                                    mean_think_time=think_time,
+                                    time_scale=time_scale)
         finally:
             await runner.cleanup()
 
@@ -178,6 +180,29 @@ def test_requests_start_at_the_poisson_times():
     expected = get_start_times(conversations, rate=10, seed=0)
     for record, start_time in zip(results, expected):
         assert record["send_time"] >= start_time
+
+
+def test_turns_are_sent_at_their_send_time():
+    # The server takes 0.1 s. Turn 1 is due later than that, turn 2 is due
+    # before turn 1's response, so it waits for the response.
+    conversations = [[
+        make_entry(0, 0, send_time=0.0),
+        make_entry(0, 1, send_time=0.3),
+        make_entry(0, 2, send_time=0.35),
+    ]]
+    results, _ = replay(conversations)
+    first, second, third = results
+    assert 0.3 <= second["send_time"] < 0.38
+    assert third["send_time"] >= second["send_time"] + second["latency"]
+
+
+def test_time_scale_divides_send_times():
+    conversations = [[make_entry(0, 0, send_time=0.4)],
+                     [make_entry(1, 0, send_time=0.8)]]
+    assert get_start_times(conversations, rate=1, seed=0,
+                           time_scale=2) == [0.2, 0.4]
+    results, _ = replay(conversations, time_scale=4)
+    assert [round(r["send_time"], 1) for r in results] == [0.1, 0.2]
 
 
 def get_free_port():

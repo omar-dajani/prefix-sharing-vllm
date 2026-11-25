@@ -26,18 +26,19 @@ def load_conversations(trace_path, single_turn=False):
     return list(conversations.values())
 
 
-def get_start_times(conversations, rate, seed):
+def get_start_times(conversations, rate, seed, time_scale=1.0):
     """When each conversation sends its first request, in seconds.
 
-    The trace can give a send_time. If it doesn't, the conversations arrive
-    as a poisson process, so the gaps between them are exponential.
+    The trace can give a send_time, divided by time_scale. If it doesn't, the
+    conversations arrive as a poisson process, so the gaps between them are
+    exponential.
     """
     rng = random.Random(seed)
     start_times = []
     time_now = 0.0
     for turns in conversations:
         if "send_time" in turns[0]:
-            start_times.append(turns[0]["send_time"])
+            start_times.append(turns[0]["send_time"] / time_scale)
         else:
             time_now += rng.expovariate(rate)
             start_times.append(time_now)
@@ -93,11 +94,16 @@ async def send_request(session, url, model, entry, start):
 
 
 async def run_conversation(session, url, model, turns, start_time,
-                           think_times, start):
+                           think_times, start, time_scale=1.0):
     await asyncio.sleep(max(0, start_time - (time.monotonic() - start)))
     records = []
     for i, entry in enumerate(turns):
-        if i > 0:
+        if i > 0 and "send_time" in entry:
+            # A trace with timestamps: send the turn at its time, but not
+            # before the previous response arrived.
+            send_time = entry["send_time"] / time_scale
+            await asyncio.sleep(max(0, send_time - (time.monotonic() - start)))
+        elif i > 0:
             await asyncio.sleep(think_times[i - 1])
         record = await send_request(session, url, model, entry, start)
         records.append(record)
@@ -112,8 +118,9 @@ async def run_client(conversations,
                      model,
                      rate,
                      seed,
-                     mean_think_time=0.0):
-    start_times = get_start_times(conversations, rate, seed)
+                     mean_think_time=0.0,
+                     time_scale=1.0):
+    start_times = get_start_times(conversations, rate, seed, time_scale)
     think_times = get_think_times(conversations, mean_think_time, seed)
     start = time.monotonic()
     # A new connection for every request. With think time a pooled connection
@@ -125,7 +132,7 @@ async def run_client(conversations,
                                      timeout=timeout) as session:
         results = await asyncio.gather(*[
             run_conversation(session, url, model, turns, start_time,
-                             think_time, start)
+                             think_time, start, time_scale)
             for turns, start_time, think_time in zip(
                 conversations, start_times, think_times)
         ])
@@ -146,12 +153,14 @@ def main():
     parser.add_argument("--single-turn", action="store_true",
                         help="only send the first turn of each conversation")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--time-scale", type=float, default=1.0,
+                        help="divide the send_time of the trace by this")
     args = parser.parse_args()
 
     conversations = load_conversations(args.trace, args.single_turn)
     results = asyncio.run(
         run_client(conversations, args.url, args.model, args.rate, args.seed,
-                   args.think_time))
+                   args.think_time, args.time_scale))
     with open(args.output, "w") as f:
         json.dump(results, f)
 

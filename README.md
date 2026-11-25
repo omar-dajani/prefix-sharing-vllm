@@ -153,3 +153,51 @@ python -m simulator_client.plot_sweep
 The runs use the task 2 settings (`--rate 1 --think-time 30`, 10 ms per step, 0.05 ms per prompt token) with every time divided by `--time-scale` (4 by default), so a run takes about 7 minutes instead of 27. The cache only depends on the order of the requests, which stays the same. We checked this with 8192 blocks and LRU (`experiments/time_compression`): the token hit rate was 71.1% instead of 71.4%, the median reuse gap 19.2 s instead of 19.1 s (scaled back), and the latency 5% higher, because the server's own overhead is not scaled. So compare latencies only between runs with the same time scale. Each run's settings are in its `config.json`.
 
 `plot_sweep.py` writes the figures and `sweep_summary.json` to `experiments/task3/figures`, with times scaled back to real seconds. `infinite_cache_hit_rate` is the hit rate if nothing was ever evicted (84% for this trace), the most any policy could get.
+
+## Qwen-Bailian traces (milestone 3)
+
+Milestone 3 uses the [Qwen-Bailian traces](https://github.com/alibaba-edu/qwen-bailian-usagetraces-anon): two hours of real requests to Qwen on Aliyun Bailian, one file per kind of workload:
+
+| Name | Workload |
+| --- | --- |
+| `traceA` | chat for consumers (text, search, image) |
+| `traceB` | API requests from businesses |
+| `thinking` | reasoning, long outputs |
+| `coder` | code generation |
+
+The files are in Git LFS, download them outside this repo:
+
+```
+for f in qwen_traceA_blksz_16 qwen_traceB_blksz_16 qwen_thinking_blksz_16 qwen_coder_blksz_16; do
+    curl -L -o $f.jsonl https://media.githubusercontent.com/media/alibaba-edu/qwen-bailian-usagetraces-anon/main/$f.jsonl
+done
+```
+
+A request has a timestamp, its lengths, the request it continues (`parent_chat_id`) and one hash per 16 prompt tokens, but not the tokens. `simulator_client/convert_bailian.py` turns every hash into 16 made-up tokens, the same ones every time, so vLLM sees the same prefix sharing as with the real prompts. Keep the block size at 16 so the blocks line up. The tokens also depend on `--name`, because the hashes of each file start at 0.
+
+```
+python -m simulator_client.convert_bailian --input qwen_coder_blksz_16.jsonl \
+    --output traces/coder.json --name coder --start 1800 --duration 1200 --sample 0.15
+```
+
+`simulator_client/make_bailian_traces.sh` downloads the four files to `traces/bailian_raw` and makes the four traces we use in `traces/` (minutes 30 to 50, about 5000 prompt tokens/s each).
+
+`--start` and `--duration` pick a part of the two hours (in seconds), `--sample` keeps that fraction of the conversations, so the trace isn't too big or too busy for the simulator. Requests with a prompt longer than `--max-prompt-len` (32768) are left out.
+
+Requests that continue each other are one conversation. The client sends each turn at its `send_time`, but not before the previous response arrived. `--time-scale` divides the send times, like the other times in the sweep. Some prompts are long, so start the server with `MAX_MODEL_LEN=32768`.
+
+The outputs are made-up tokens too. That's fine: in these traces the next turn shares the full blocks of the previous prompt, never the blocks of the previous output.
+
+We checked the conversion with 65536 blocks: the hit rate vLLM got (40.9% for traceA, 47.4% for traceB) is what an LRU cache of that size gets on the trace (40.8%, 47.4%).
+
+### Task 1: the best eviction policy for each workload
+
+Each workload with LRU, LFU and FIFO, 8192 blocks of 16 tokens. At that size every workload is far below the hit rate of an infinite cache, so the policy matters.
+
+```
+simulator_client/make_bailian_traces.sh
+python -m simulator_client.sweep --experiment m3_task1 --trace-dir traces
+python -m simulator_client.plot_workloads
+```
+
+The runs go to `experiments/m3_task1/<workload>_<policy>`, the figures to `experiments/m3_task1/figures`. Besides the hit rates, `plot_workloads.py` describes each workload from its LRU run: the time between two uses of a block, how many times blocks are used, and how many reuses come from the same conversation. These count every use of a block, hit or not, so they don't depend on the policy.

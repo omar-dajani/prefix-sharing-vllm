@@ -207,3 +207,6 @@ shellcheck*/
 # Experiment outputs that are too large to commit
 experiments/**/stats.jsonl
 experiments/**/server.log
+
+# Traces made from datasets, too large to commit
+traces/

@@ -1,0 +1,138 @@
+{
+  "traceA": {
+    "workload": {
+      "num_requests": 2483,
+      "mean_prompt_tokens": 2400.8320579943615,
+      "infinite_cache_hit_rate": 0.4858776642411193,
+      "num_blocks": 257379,
+      "blocks_used_once": 0.7197906589115662,
+      "reuses_from_same_conversation": 0.6953435485295416,
+      "reuses_on_top_1pct_blocks": 0.3649540757749713,
+      "median_reuse_gap_s": 72.12443256378174,
+      "p90_reuse_gap_s": 347.94517612457275
+    },
+    "policies": {
+      "fifo": {
+        "token_hit_rate": 0.13508539964497474,
+        "num_recomputed_blocks": 130838,
+        "num_preemptions": 0,
+        "mean_latency_s": 9.067556184314812
+      },
+      "lfu": {
+        "token_hit_rate": 0.14855099571131367,
+        "num_recomputed_blocks": 125821,
+        "num_preemptions": 0,
+        "mean_latency_s": 9.071635088976736
+      },
+      "lru": {
+        "token_hit_rate": 0.13641129250061984,
+        "num_recomputed_blocks": 130344,
+        "num_preemptions": 0,
+        "mean_latency_s": 9.119301802580377
+      }
+    },
+    "best_policy": "lfu"
+  },
+  "traceB": {
+    "workload": {
+      "num_requests": 6695,
+      "mean_prompt_tokens": 938.6946975354742,
+      "infinite_cache_hit_rate": 0.48966984328738317,
+      "num_blocks": 234433,
+      "blocks_used_once": 0.9355338198973694,
+      "reuses_from_same_conversation": 0.0,
+      "reuses_on_top_1pct_blocks": 0.7510254391779914,
+      "median_reuse_gap_s": 10.354815483093262,
+      "p90_reuse_gap_s": 115.69923315048223
+    },
+    "policies": {
+      "fifo": {
+        "token_hit_rate": 0.2939724827239325,
+        "num_recomputed_blocks": 77620,
+        "num_preemptions": 0,
+        "mean_latency_s": 1.802796172738754
+      },
+      "lfu": {
+        "token_hit_rate": 0.4180123321263013,
+        "num_recomputed_blocks": 28899,
+        "num_preemptions": 0,
+        "mean_latency_s": 1.6770412321338086
+      },
+      "lru": {
+        "token_hit_rate": 0.32331932174737427,
+        "num_recomputed_blocks": 66093,
+        "num_preemptions": 0,
+        "mean_latency_s": 1.7554835563721698
+      }
+    },
+    "best_policy": "lfu"
+  },
+  "thinking": {
+    "workload": {
+      "num_requests": 534,
+      "mean_prompt_tokens": 5972.209737827716,
+      "infinite_cache_hit_rate": 0.4579440981324236,
+      "num_blocks": 200139,
+      "blocks_used_once": 0.9004541843418824,
+      "reuses_from_same_conversation": 0.40143809363455385,
+      "reuses_on_top_1pct_blocks": 0.6147156991888438,
+      "median_reuse_gap_s": 27.40669536590576,
+      "p90_reuse_gap_s": 303.0485677719116
+    },
+    "policies": {
+      "fifo": {
+        "token_hit_rate": 0.34427121875352756,
+        "num_recomputed_blocks": 29121,
+        "num_preemptions": 7,
+        "mean_latency_s": 42.217611013433796
+      },
+      "lfu": {
+        "token_hit_rate": 0.3851597285805667,
+        "num_recomputed_blocks": 20971,
+        "num_preemptions": 7,
+        "mean_latency_s": 42.069650297422896
+      },
+      "lru": {
+        "token_hit_rate": 0.38002734262313587,
+        "num_recomputed_blocks": 21994,
+        "num_preemptions": 7,
+        "mean_latency_s": 42.14037195395692
+      }
+    },
+    "best_policy": "lfu"
+  },
+  "coder": {
+    "workload": {
+      "num_requests": 891,
+      "mean_prompt_tokens": 6048.080808080808,
+      "infinite_cache_hit_rate": 0.575318992584675,
+      "num_blocks": 180841,
+      "blocks_used_once": 0.7174202752694356,
+      "reuses_from_same_conversation": 0.49861313040698696,
+      "reuses_on_top_1pct_blocks": 0.37591383879316564,
+      "median_reuse_gap_s": 23.156312942504883,
+      "p90_reuse_gap_s": 257.87845516204834
+    },
+    "policies": {
+      "fifo": {
+        "token_hit_rate": 0.2477238144016152,
+        "num_recomputed_blocks": 110335,
+        "num_preemptions": 2,
+        "mean_latency_s": 13.451146749192148
+      },
+      "lfu": {
+        "token_hit_rate": 0.3044900201156464,
+        "num_recomputed_blocks": 91216,
+        "num_preemptions": 1,
+        "mean_latency_s": 13.220886182805103
+      },
+      "lru": {
+        "token_hit_rate": 0.27271175243651696,
+        "num_recomputed_blocks": 101921,
+        "num_preemptions": 1,
+        "mean_latency_s": 13.328343109025983
+      }
+    },
+    "best_policy": "lfu"
+  }
+}

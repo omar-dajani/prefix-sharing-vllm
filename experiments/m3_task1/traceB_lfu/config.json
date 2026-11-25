@@ -1,0 +1,12 @@
+{
+  "name": "traceB_lfu",
+  "workload": "traceB",
+  "block_size": 16,
+  "num_gpu_blocks": 8192,
+  "eviction_policy": "lfu",
+  "max_model_len": 32768,
+  "time_scale": 4.0,
+  "decode_ms": 2.5,
+  "prefill_ms_per_token": 0.0125,
+  "trace": "traces/traceB.json"
+}
