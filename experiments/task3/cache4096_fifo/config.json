@@ -1,0 +1,11 @@
+{
+  "name": "cache4096_fifo",
+  "block_size": 16,
+  "num_gpu_blocks": 4096,
+  "eviction_policy": "fifo",
+  "time_scale": 4.0,
+  "rate": 4.0,
+  "think_time": 7.5,
+  "decode_ms": 2.5,
+  "prefill_ms_per_token": 0.0125
+}

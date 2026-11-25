@@ -1,0 +1,11 @@
+{
+  "name": "cache16384_lru",
+  "block_size": 16,
+  "num_gpu_blocks": 16384,
+  "eviction_policy": "lru",
+  "time_scale": 4.0,
+  "rate": 4.0,
+  "think_time": 7.5,
+  "decode_ms": 2.5,
+  "prefill_ms_per_token": 0.0125
+}

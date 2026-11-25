@@ -138,4 +138,18 @@ SERVER_ARGS="--eviction-policy fifo --swap-space 0" \
 
 `--swap-space 0` stops vLLM from reserving 4 GB of CPU memory for swapping, which we don't use. Without it, a few servers at the same time can run out of memory.
 
-The results in `experiments/task3/lru` and `experiments/task3/fifo` were made before these changes, with an older FIFO that evicted the first block of a sequence first, so `experiments/task3/fifo` needs to be run again.
+`experiments/task3/lru` and `experiments/task3/fifo` are older runs, not part of the sweep below. They used 16384 blocks, and the FIFO run used an older FIFO that evicted the first block of a sequence first.
+
+### Running all of task 3
+
+`simulator_client/sweep.py` runs every cache size, eviction policy and block size we compare, three at a time, into `experiments/task3/<name>`. A run whose `results.json` exists is skipped, so it can be stopped and started again.
+
+```
+python -m simulator_client.sweep --list
+python -m simulator_client.sweep
+python -m simulator_client.plot_sweep
+```
+
+The runs use the task 2 settings (`--rate 1 --think-time 30`, 10 ms per step, 0.05 ms per prompt token) with every time divided by `--time-scale` (4 by default), so a run takes about 7 minutes instead of 27. The cache only depends on the order of the requests, which stays the same. We checked this with 8192 blocks and LRU (`experiments/time_compression`): the token hit rate was 71.1% instead of 71.4%, the median reuse gap 19.2 s instead of 19.1 s (scaled back), and the latency 5% higher, because the server's own overhead is not scaled. So compare latencies only between runs with the same time scale. Each run's settings are in its `config.json`.
+
+`plot_sweep.py` writes the figures and `sweep_summary.json` to `experiments/task3/figures`, with times scaled back to real seconds. `infinite_cache_hit_rate` is the hit rate if nothing was ever evicted (84% for this trace), the most any policy could get.
