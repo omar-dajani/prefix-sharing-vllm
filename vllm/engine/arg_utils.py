@@ -449,9 +449,10 @@ class EngineArgs:
         # Added argument for selecting vLLM eviction policy
         parser.add_argument("--eviction-policy",
             type=str,
-            choices=["lru", "lfu", "fifo"],
+            choices=["lru", "lfu", "fifo", "wahc"],
             default=EngineArgs.eviction_policy,
-            help="Prefix cache eviction policy (lru, lfu or fifo).")
+            help="Prefix cache eviction policy (lru, lfu, fifo or wahc, the "
+            "workload-aware hyperbolic policy).")
 
         parser.add_argument('--disable-sliding-window',
                             action='store_true',

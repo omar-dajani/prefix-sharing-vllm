@@ -1,7 +1,10 @@
 import enum
 import heapq
+import math
+import random
 from abc import ABC, abstractmethod
-from typing import Dict, List, Tuple
+from collections import OrderedDict, defaultdict
+from typing import Dict, Hashable, List, Optional, Tuple
 
 
 class EvictionPolicy(enum.Enum):
@@ -11,6 +14,7 @@ class EvictionPolicy(enum.Enum):
     LRU = enum.auto()
     LFU = enum.auto()
     FIFO = enum.auto()
+    WAHC = enum.auto()
 
 
 class Evictor(ABC):
@@ -52,6 +56,13 @@ class Evictor(ABC):
     @property
     @abstractmethod
     def num_blocks(self) -> int:
+        pass
+
+    def on_use(self, content_hash: int, workload: Optional[Hashable],
+               now: float):
+        """Called when a request uses a full block: computed for the first
+        time or found in the cache. Only evictors that learn from the uses
+        need it."""
         pass
 
 
@@ -308,6 +319,145 @@ class FIFOEvictor(Evictor):
         self.free_table.pop(block_id)
 
 
+class WorkloadAwareHyperbolicEvictor(Evictor):
+    """Workload-aware hyperbolic caching, for a mix of workloads.
+
+    Hyperbolic caching (Blankstein et al., USENIX ATC 2017) values a block by
+    how often it has been used since it first appeared, reuses / age, so a
+    block used many times stays through a quiet spell and a block nobody
+    uses any more slowly loses its value. A block that hasn't been reused yet
+    has nothing of its own to go on, so it is valued by its workload instead:
+        p / (age + H)
+    p is the share of the workload's new blocks that are ever used again, H
+    its typical time between two uses of a block (geometric mean). Blocks of
+    a workload whose blocks are rarely used again, or only after a long
+    time, go first.
+
+    p and H are learned from every use, also of blocks that were already
+    evicted: a bounded history of content hashes remembers when each was
+    first and last used and how often. The allocator reports the uses with
+    on_use() and the workload of each request (see vllm/core/workload.py).
+
+    The values change with time, so an eviction looks at SAMPLE evictable
+    blocks picked at random and drops the one worth the least, deeper blocks
+    of a sequence first when tied, like the paper does.
+    """
+
+    SAMPLE = 64
+    HISTORY_SIZE = 1_000_000
+    # Weight of a new gap in the moving mean of log2(gap)
+    GAP_WEIGHT = 0.01
+    DEFAULT_LOG2_GAP = 5.0
+
+    def __init__(self, seed: int = 0):
+        self.free_table: Dict[int, BlockMetaData] = {}
+        self.blocks: List[int] = []  # the keys of free_table, to sample
+        self.index: Dict[int, int] = {}
+        # content hash -> [first use, last use, reuses]
+        self.history: OrderedDict = OrderedDict()
+        # content hash -> workload of the request that last used it
+        self.workload_of: Dict[int, Hashable] = {}
+        self.log2_gap: Dict[Hashable, float] = {}
+        self.new_blocks: defaultdict = defaultdict(int)
+        self.reused_blocks: defaultdict = defaultdict(int)
+        self.rng = random.Random(seed)
+        self.now = 0.0
+
+    def __contains__(self, block_id: int) -> bool:
+        return block_id in self.free_table
+
+    @property
+    def num_blocks(self) -> int:
+        return len(self.free_table)
+
+    def on_use(self, content_hash: int, workload: Optional[Hashable],
+               now: float):
+        self.now = max(self.now, now)
+        record = self.history.pop(content_hash, None)
+        if record is None:
+            self.new_blocks[workload] += 1
+            record = [now, now, 0]
+        else:
+            gap = math.log2(max(now - record[1], 1e-3))
+            for key in (workload, None):
+                old = self.log2_gap.get(key)
+                self.log2_gap[key] = gap if old is None else (
+                    (1 - self.GAP_WEIGHT) * old + self.GAP_WEIGHT * gap)
+            if record[2] == 0:
+                self.reused_blocks[workload] += 1
+            record = [record[0], now, record[2] + 1]
+        self.history[content_hash] = record
+        self.workload_of[content_hash] = workload
+        if len(self.history) > self.HISTORY_SIZE:
+            old_hash, _ = self.history.popitem(last=False)
+            self.workload_of.pop(old_hash, None)
+
+    def reuse_share(self, workload: Optional[Hashable]) -> float:
+        return (self.reused_blocks[workload] + 1) / (
+            self.new_blocks[workload] + 2)
+
+    def typical_gap(self, workload: Optional[Hashable]) -> float:
+        log2_gap = self.log2_gap.get(workload,
+                                     self.log2_gap.get(None,
+                                                       self.DEFAULT_LOG2_GAP))
+        return 2**log2_gap
+
+    def value(self, block_id: int, now: float) -> float:
+        content_hash = self.free_table[block_id].content_hash
+        first, _, reuses = self.history.get(content_hash, (now, now, 0))
+        age = max(now - first, 0.0)
+        if reuses:
+            return reuses / max(age, 1e-3)
+        workload = self.workload_of.get(content_hash)
+        return self.reuse_share(workload) / (age +
+                                             self.typical_gap(workload))
+
+    def evict(self) -> Tuple[int, int]:
+        if not self.free_table:
+            raise ValueError("No usable cache memory left")
+        now = self.now
+        if len(self.blocks) <= self.SAMPLE:
+            candidates = self.blocks
+        else:
+            candidates = [
+                self.blocks[self.rng.randrange(len(self.blocks))]
+                for _ in range(self.SAMPLE)
+            ]
+        block_id = min(
+            candidates,
+            key=lambda b:
+            (self.value(b, now), -self.free_table[b].num_hashed_tokens, b))
+        content_hash = self.free_table[block_id].content_hash
+        self._drop(block_id)
+        return block_id, content_hash
+
+    def add(self, block_id: int, content_hash: int, num_hashed_tokens: int,
+            last_accessed: float, access_count: int):
+        self.free_table[block_id] = BlockMetaData(content_hash,
+                                                  num_hashed_tokens,
+                                                  last_accessed, access_count)
+        if block_id not in self.index:
+            self.index[block_id] = len(self.blocks)
+            self.blocks.append(block_id)
+
+    def update(self, block_id: int, last_accessed: float):
+        self.free_table[block_id].last_accessed = last_accessed
+
+    def remove(self, block_id: int):
+        if block_id not in self.free_table:
+            raise ValueError(
+                "Attempting to remove block that's not in the evictor")
+        self._drop(block_id)
+
+    def _drop(self, block_id: int):
+        self.free_table.pop(block_id)
+        i = self.index.pop(block_id)
+        last = self.blocks.pop()
+        if last != block_id:
+            self.blocks[i] = last
+            self.index[last] = i
+
+
 def make_evictor(eviction_policy: EvictionPolicy) -> Evictor:
     if eviction_policy == EvictionPolicy.LRU:
         return LRUEvictor()
@@ -315,5 +465,7 @@ def make_evictor(eviction_policy: EvictionPolicy) -> Evictor:
         return LFUEvictor()
     elif eviction_policy == EvictionPolicy.FIFO:
         return FIFOEvictor()
+    elif eviction_policy == EvictionPolicy.WAHC:
+        return WorkloadAwareHyperbolicEvictor()
     else:
         raise ValueError(f"Unknown cache eviction policy: {eviction_policy}")

@@ -947,7 +947,8 @@ class CacheConfig:
             prefix caching enabled.
         enable_prefix_caching: Whether to enable prefix caching.
         cpu_offload_gb: Size of the CPU offload buffer in GiB.
-        eviction_policy: Prefix cache eviction policy ("lru", "lfu" or "fifo").
+        eviction_policy: Prefix cache eviction policy ("lru", "lfu", "fifo" or
+            "wahc").
     """
 
     def compute_hash(self) -> str:
@@ -1038,10 +1039,10 @@ class CacheConfig:
                 "Run with --disable-sliding-window to use prefix caching.")
 
     def _verify_eviction_policy(self) -> None:
-        if self.eviction_policy not in ("lru", "lfu", "fifo"):
+        if self.eviction_policy not in ("lru", "lfu", "fifo", "wahc"):
             raise ValueError(
                 f"Unknown eviction policy: {self.eviction_policy}. "
-                "Supported policies are 'lru', 'lfu' and 'fifo'.")
+                "Supported policies are 'lru', 'lfu', 'fifo' and 'wahc'.")
 
     def verify_with_parallel_config(
         self,

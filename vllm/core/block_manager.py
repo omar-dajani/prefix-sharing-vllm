@@ -1,8 +1,9 @@
 """A block manager that manages token blocks."""
-from typing import Dict, List, Optional
+from typing import Dict, Hashable, List, Optional
 from typing import Sequence as GenericSequence
 from typing import Tuple
 
+from vllm import envs
 from vllm.core.block.block_table import BlockTable
 from vllm.core.block.cpu_gpu_block_allocator import CpuGpuBlockAllocator
 from vllm.core.block.interfaces import Block
@@ -10,6 +11,7 @@ from vllm.core.block.prefix_caching_block import (ComputedBlocksTracker,
                                                   LastAccessBlocksTracker)
 from vllm.core.block.utils import check_no_caching_or_swa_for_blockmgr_encdec
 from vllm.core.interfaces import AllocStatus, BlockSpaceManager
+from vllm.core.workload import WorkloadTagger
 from vllm.sequence import Sequence, SequenceGroup, SequenceStatus
 from vllm.utils import Device
 
@@ -106,6 +108,11 @@ class SelfAttnBlockSpaceManager(BlockSpaceManager):
 
         self._computed_blocks_tracker = ComputedBlocksTracker(
             self.block_allocator, self.block_size, self.enable_caching)
+        # Which workload each sequence belongs to, for eviction policies
+        # that learn per workload
+        self._workload_tagger = WorkloadTagger(envs.VLLM_WORKLOAD_GROUPING,
+                                               block_size)
+        self._seq_workload: Dict[SeqId, Hashable] = {}
         self._last_access_blocks_tracker = LastAccessBlocksTracker(
             self.block_allocator)
 
@@ -175,6 +182,11 @@ class SelfAttnBlockSpaceManager(BlockSpaceManager):
         # NOTE: Here we assume that all sequences in the group have the same
         # prompt.
         seq = waiting_seqs[0]
+        workload = self._workload_tagger.tag(seq_group.request_id,
+                                             seq.get_token_ids())
+        for waiting_seq in waiting_seqs:
+            self._seq_workload[waiting_seq.seq_id] = workload
+        self.block_allocator.set_workload(workload)
         block_table: BlockTable = self._allocate_sequence(seq)
         self.block_tables[seq.seq_id] = block_table
 
@@ -243,6 +255,7 @@ class SelfAttnBlockSpaceManager(BlockSpaceManager):
 
         block_table = self.block_tables[seq.seq_id]
 
+        self.block_allocator.set_workload(self._seq_workload.get(seq.seq_id))
         block_table.append_token_ids(
             token_ids=block_table.get_unseen_token_ids(seq.get_token_ids()),
             num_lookahead_slots=num_lookahead_slots,
@@ -267,6 +280,7 @@ class SelfAttnBlockSpaceManager(BlockSpaceManager):
         # Untrack seq
         self._last_access_blocks_tracker.remove_seq(seq_id)
         self._computed_blocks_tracker.remove_seq(seq_id)
+        self._seq_workload.pop(seq_id, None)
 
         # Free table/blocks
         self.block_tables[seq_id].free()
@@ -340,6 +354,9 @@ class SelfAttnBlockSpaceManager(BlockSpaceManager):
             return
         src_block_table = self.block_tables[parent_seq.seq_id]
         self.block_tables[child_seq.seq_id] = src_block_table.fork()
+        if parent_seq.seq_id in self._seq_workload:
+            self._seq_workload[child_seq.seq_id] = self._seq_workload[
+                parent_seq.seq_id]
 
         # Track child seq
         self._last_access_blocks_tracker.add_seq(child_seq.seq_id)

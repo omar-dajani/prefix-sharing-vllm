@@ -77,6 +77,7 @@ if TYPE_CHECKING:
     VLLM_SIMULATOR_STATS: Optional[str] = None
     VLLM_SIMULATOR_DECODE_MS: float = 0.0
     VLLM_SIMULATOR_PREFILL_MS_PER_TOKEN: float = 0.0
+    VLLM_WORKLOAD_GROUPING: str = "label"
 
 
 def get_default_cache_root():
@@ -483,6 +484,14 @@ environment_variables: Dict[str, Callable[[], Any]] = {
     # If set, the simulator writes prefix cache stats to this jsonl file.
     "VLLM_SIMULATOR_STATS":
     lambda: os.getenv("VLLM_SIMULATOR_STATS", None),
+
+    # How the block manager tells the workload of a request, for eviction
+    # policies that learn per workload (--eviction-policy wahc): "label"
+    # reads it from the request id, "prefix" groups requests that start with
+    # the same block, "none" puts every request in one group. See
+    # vllm/core/workload.py.
+    "VLLM_WORKLOAD_GROUPING":
+    lambda: os.getenv("VLLM_WORKLOAD_GROUPING", "label"),
 
     # How long the simulator waits on each step, to act like a GPU. A step
     # takes DECODE_MS, plus PREFILL_MS_PER_TOKEN for every prompt token that

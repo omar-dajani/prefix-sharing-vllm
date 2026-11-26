@@ -1,0 +1,13 @@
+{
+  "name": "cache4096_lru",
+  "workload": "mixed",
+  "block_size": 16,
+  "num_gpu_blocks": 4096,
+  "eviction_policy": "lru",
+  "workload_grouping": "label",
+  "max_model_len": 32768,
+  "time_scale": 4.0,
+  "decode_ms": 2.5,
+  "prefill_ms_per_token": 0.0125,
+  "trace": "traces/mixed.json"
+}

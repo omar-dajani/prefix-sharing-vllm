@@ -1,9 +1,10 @@
 """Token blocks."""
 import sys
+import time
 from bisect import bisect_left
 from os.path import commonprefix
-from typing import (Callable, Dict, FrozenSet, Iterable, List, Optional, Set,
-                    Tuple)
+from typing import (Callable, Dict, FrozenSet, Hashable, Iterable, List,
+                    Optional, Set, Tuple)
 
 from vllm.core.block.common import (CacheMetricData, CopyOnWriteTracker,
                                     get_all_blocks_recursively)
@@ -114,6 +115,9 @@ class PrefixCachingBlockAllocator(BlockAllocator):
             eviction_policy = EvictionPolicy[eviction_policy.upper()]
 
         self.evictor: Evictor = make_evictor(eviction_policy)
+        # Workload of the request whose blocks are being allocated, set by
+        # the block manager, for evictors that learn per workload
+        self._workload: Optional[Hashable] = None
 
         # We share the refcounter between allocators. This allows us to promote
         # blocks originally allocated in the hashless allocator to immutable
@@ -231,6 +235,10 @@ class PrefixCachingBlockAllocator(BlockAllocator):
         assert block.content_hash is None
         return block
 
+    def set_workload(self, workload: Optional[Hashable]) -> None:
+        """The workload of the request the next blocks are for."""
+        self._workload = workload
+
     def _incr_refcount_cached_block(self, block: Block) -> None:
         # Set this block to be "computed" since it is pointing to a
         # cached block id (which was already computed)
@@ -241,6 +249,8 @@ class PrefixCachingBlockAllocator(BlockAllocator):
 
         # Count each reuse of an existing cached block.
         self._block_access_counts[block_id] += 1
+        assert block.content_hash is not None
+        self.evictor.on_use(block.content_hash, self._workload, time.time())
 
         refcount = self._refcounter.incr(block_id)
         if refcount == 1:
@@ -477,6 +487,8 @@ class PrefixCachingBlockAllocator(BlockAllocator):
             # Mark this block as touched so that it can be marked as
             # computed after the entire batch of sequences are scheduled.
             self._touched_blocks.add(block.block_id)
+            self.evictor.on_use(block.content_hash, self._workload,
+                                time.time())
             return block.block_id
 
         # Reuse the cached content hash

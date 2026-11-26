@@ -339,6 +339,13 @@ class CpuGpuBlockAllocator(DeviceAwareBlockAllocator):
     def all_block_ids(self) -> FrozenSet[int]:
         return frozenset(self._block_ids_to_allocator.keys())
 
+    def set_workload(self, workload) -> None:
+        """The workload of the request the next blocks are for, for
+        evictors that learn per workload."""
+        for allocator in self._allocators.values():
+            if hasattr(allocator, "set_workload"):
+                allocator.set_workload(workload)
+
     def get_prefix_cache_hit_rate(self, device: Device) -> float:
         """Prefix cache hit rate. -1 means not supported or disabled."""
         assert device in self._allocators

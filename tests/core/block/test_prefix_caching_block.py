@@ -794,6 +794,30 @@ class TestPrefixCachingBlockAllocator:
         assert allocator.evictor.num_blocks == 1
         assert second_id in allocator.evictor
 
+    @staticmethod
+    def test_wahc_learns_from_the_uses_of_each_workload():
+        """The allocator tells a wahc evictor about every use of a block and
+        the workload it was for."""
+        block_size = 16
+        allocator = PrefixCachingBlockAllocator(num_blocks=4,
+                                                block_size=block_size,
+                                                eviction_policy="wahc")
+        # "chat" blocks are used twice, "api" blocks once
+        for i in range(10):
+            for workload, uses in (("chat", 2), ("api", 1)):
+                allocator.set_workload(workload)
+                tokens = [hash((workload, i, j)) % 1000 for j in range(16)]
+                for _ in range(uses):
+                    block = allocator.allocate_immutable_block(
+                        prev_block=None, token_ids=tokens)
+                    allocator.free(block)
+        evictor = allocator.evictor
+        assert evictor.new_blocks["chat"] == 10
+        assert evictor.new_blocks["api"] == 10
+        assert evictor.reused_blocks["chat"] == 10
+        assert evictor.reused_blocks["api"] == 0
+        assert evictor.reuse_share("chat") > evictor.reuse_share("api")
+
     # Test case for cache mertics
     @staticmethod
     def test_metric():

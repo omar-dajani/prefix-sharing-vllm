@@ -1,7 +1,7 @@
 import pytest
 
 from vllm.core.evictor import (EvictionPolicy, FIFOEvictor, LFUEvictor,
-                               make_evictor)
+                               WorkloadAwareHyperbolicEvictor, make_evictor)
 
 def test_lfu_evicts_least_frequently_used_block():
     evictor = LFUEvictor()
@@ -155,3 +155,72 @@ def test_fifo_evict_empty_cache_raises_error():
 
 def test_make_evictor_creates_fifo():
     assert isinstance(make_evictor(EvictionPolicy.FIFO), FIFOEvictor)
+
+
+def test_make_evictor_creates_wahc():
+    assert isinstance(make_evictor(EvictionPolicy.WAHC),
+                      WorkloadAwareHyperbolicEvictor)
+
+
+def test_wahc_new_blocks_go_by_their_workload():
+    evictor = WorkloadAwareHyperbolicEvictor()
+    # Workload "a": most new blocks are used again soon. "b": none are.
+    for i in range(20):
+        evictor.on_use(1000 + i, "a", 0.0)
+        evictor.on_use(1000 + i, "a", 5.0)
+        evictor.on_use(2000 + i, "b", 0.0)
+    evictor.on_use(101, "a", 10.0)
+    evictor.on_use(102, "b", 10.0)
+    evictor.add(1, 101, 16, 10.0, 0)
+    evictor.add(2, 102, 16, 10.0, 0)
+    assert evictor.evict() == (2, 102)
+
+
+def test_wahc_keeps_the_block_used_more_often():
+    evictor = WorkloadAwareHyperbolicEvictor()
+    for t in range(10):
+        evictor.on_use(101, "a", float(t))
+    evictor.on_use(102, "a", 0.0)
+    evictor.on_use(102, "a", 9.0)
+    evictor.add(1, 101, 16, 9.0, 9)
+    evictor.add(2, 102, 16, 9.0, 1)
+    assert evictor.evict() == (2, 102)
+
+
+def test_wahc_remembers_evicted_blocks():
+    evictor = WorkloadAwareHyperbolicEvictor()
+    for t in range(5):
+        evictor.on_use(101, "a", float(t))
+    evictor.add(1, 101, 16, 4.0, 4)
+    assert evictor.evict() == (1, 101)
+    # Computed again later: still known as a block used many times
+    evictor.on_use(101, "a", 6.0)
+    evictor.on_use(102, "a", 6.0)
+    evictor.add(1, 101, 16, 6.0, 0)
+    evictor.add(2, 102, 16, 6.0, 0)
+    assert evictor.evict() == (2, 102)
+
+
+def test_wahc_ties_evict_the_deeper_block():
+    evictor = WorkloadAwareHyperbolicEvictor()
+    evictor.on_use(101, "a", 0.0)
+    evictor.on_use(102, "a", 0.0)
+    evictor.add(1, 101, 16, 0.0, 0)
+    evictor.add(2, 102, 32, 0.0, 0)
+    assert evictor.evict() == (2, 102)
+
+
+def test_wahc_remove_and_count():
+    evictor = WorkloadAwareHyperbolicEvictor()
+    for i in range(100):
+        evictor.on_use(1000 + i, "a", 0.0)
+        evictor.add(i, 1000 + i, 16, 0.0, 0)
+    evictor.remove(5)
+    assert evictor.num_blocks == 99
+    assert 5 not in evictor
+    evicted = {evictor.evict()[0] for _ in range(99)}
+    assert evicted == set(range(100)) - {5}
+    with pytest.raises(ValueError):
+        evictor.evict()
+    with pytest.raises(ValueError):
+        evictor.remove(5)

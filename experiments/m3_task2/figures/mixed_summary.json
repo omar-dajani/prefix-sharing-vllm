@@ -1,0 +1,590 @@
+{
+  "cache16384_lfu": {
+    "config": {
+      "name": "cache16384_lfu",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 16384,
+      "eviction_policy": "lfu",
+      "workload_grouping": "label",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 0,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.49725035366753023,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 5.413765980572501
+      },
+      "all": {
+        "hit_rate": 0.30850148209274764,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 5.848748610395548
+      },
+      "coder": {
+        "hit_rate": 0.2241158966773773,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 15.845652366869663
+      },
+      "traceB": {
+        "hit_rate": 0.3064694139713288,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 1.9508560046077896
+      },
+      "traceA": {
+        "hit_rate": 0.15595992937091033,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 8.370607760116101
+      },
+      "thinking": {
+        "hit_rate": 0.48748607909366304,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 50.47598988781683
+      }
+    }
+  },
+  "cache16384_lru": {
+    "config": {
+      "name": "cache16384_lru",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 16384,
+      "eviction_policy": "lru",
+      "workload_grouping": "label",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 0,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.698531567459449,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 5.285314459042891
+      },
+      "all": {
+        "hit_rate": 0.35359910844381054,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 5.72303181218534
+      },
+      "coder": {
+        "hit_rate": 0.24866855963728446,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 15.528706692780057
+      },
+      "traceB": {
+        "hit_rate": 0.23991974798616095,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 1.9145805146855421
+      },
+      "traceA": {
+        "hit_rate": 0.20728600523757584,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 8.204625892730379
+      },
+      "thinking": {
+        "hit_rate": 0.5220236758525553,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 49.37956439575646
+      }
+    }
+  },
+  "cache16384_wahc": {
+    "config": {
+      "name": "cache16384_wahc",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 16384,
+      "eviction_policy": "wahc",
+      "workload_grouping": "label",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 0,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.787009149521465,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 5.639076535480737
+      },
+      "all": {
+        "hit_rate": 0.37829743465102816,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 6.120284343728504
+      },
+      "coder": {
+        "hit_rate": 0.2359868178298195,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 16.6193890883496
+      },
+      "traceB": {
+        "hit_rate": 0.30571889413582665,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 2.0541248161547956
+      },
+      "traceA": {
+        "hit_rate": 0.18401339506540776,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 8.774656040217625
+      },
+      "thinking": {
+        "hit_rate": 0.47938330957804187,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 52.92372267907486
+      }
+    }
+  },
+  "cache4096_lfu": {
+    "config": {
+      "name": "cache4096_lfu",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 4096,
+      "eviction_policy": "lfu",
+      "workload_grouping": "label",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 109,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.11071589905878602,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 36.17066733249949
+      },
+      "all": {
+        "hit_rate": 0.10075736967743079,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 39.823116171421006
+      },
+      "coder": {
+        "hit_rate": 0.025920922815258,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 56.63666342143152
+      },
+      "traceB": {
+        "hit_rate": 0.09997996380082008,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 36.59779927815454
+      },
+      "traceA": {
+        "hit_rate": 0.12028929749446324,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 47.31909295000863
+      },
+      "thinking": {
+        "hit_rate": 0.23454034656755135,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 87.7521757643437
+      }
+    }
+  },
+  "cache4096_lru": {
+    "config": {
+      "name": "cache4096_lru",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 4096,
+      "eviction_policy": "lru",
+      "workload_grouping": "label",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 113,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.10634223124777538,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 36.70891194145889
+      },
+      "all": {
+        "hit_rate": 0.089147189485369,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 40.33744072142168
+      },
+      "coder": {
+        "hit_rate": 0.025832239306114887,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 57.169681153588876
+      },
+      "traceB": {
+        "hit_rate": 0.06652822256129637,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 37.1114939976826
+      },
+      "traceA": {
+        "hit_rate": 0.11238726168294474,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 47.75808302623424
+      },
+      "thinking": {
+        "hit_rate": 0.23322043841116055,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 88.25649100420996
+      }
+    }
+  },
+  "cache4096_wahc": {
+    "config": {
+      "name": "cache4096_wahc",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 4096,
+      "eviction_policy": "wahc",
+      "workload_grouping": "label",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 104,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.10879994186060916,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 32.91231367786061
+      },
+      "all": {
+        "hit_rate": 0.10526713231253709,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 36.26448429871627
+      },
+      "coder": {
+        "hit_rate": 0.01982709882985277,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 52.77554743316061
+      },
+      "traceB": {
+        "hit_rate": 0.12260277598524157,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 32.90965442628675
+      },
+      "traceA": {
+        "hit_rate": 0.12223384235717233,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 43.463054934682404
+      },
+      "thinking": {
+        "hit_rate": 0.23322043841116055,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 83.1690930812154
+      }
+    }
+  },
+  "cache8192_fifo": {
+    "config": {
+      "name": "cache8192_fifo",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 8192,
+      "eviction_policy": "fifo",
+      "workload_grouping": "label",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 0,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.32630733109639826,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 6.112870648844859
+      },
+      "all": {
+        "hit_rate": 0.2025150356153587,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 6.626001431217287
+      },
+      "coder": {
+        "hit_rate": 0.14213432701093817,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 17.913398898124477
+      },
+      "traceB": {
+        "hit_rate": 0.15453203412988953,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 2.251926913050812
+      },
+      "traceA": {
+        "hit_rate": 0.13063130361141925,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 9.478825625912478
+      },
+      "thinking": {
+        "hit_rate": 0.4106380930993552,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 56.9104268667521
+      }
+    }
+  },
+  "cache8192_lfu": {
+    "config": {
+      "name": "cache8192_lfu",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 8192,
+      "eviction_policy": "lfu",
+      "workload_grouping": "label",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 0,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.3440002048092177,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 5.932935928892989
+      },
+      "all": {
+        "hit_rate": 0.21995840411301593,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 6.402045287505161
+      },
+      "coder": {
+        "hit_rate": 0.13379807715148567,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 17.13684455221336
+      },
+      "traceB": {
+        "hit_rate": 0.1913289494933656,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 2.1550250017796033
+      },
+      "traceA": {
+        "hit_rate": 0.14072559700701104,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 9.125892861251884
+      },
+      "thinking": {
+        "hit_rate": 0.45756816088213864,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 55.496418835199435
+      }
+    }
+  },
+  "cache8192_lru": {
+    "config": {
+      "name": "cache8192_lru",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 8192,
+      "eviction_policy": "lru",
+      "workload_grouping": "label",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 0,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.3660931733288848,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 5.939391079032051
+      },
+      "all": {
+        "hit_rate": 0.2190199239135608,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 6.424451019742621
+      },
+      "coder": {
+        "hit_rate": 0.14770871901421945,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 17.21079904594294
+      },
+      "traceB": {
+        "hit_rate": 0.17056099347382797,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 2.178206449232072
+      },
+      "traceA": {
+        "hit_rate": 0.13868196705575625,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 9.15205779672626
+      },
+      "thinking": {
+        "hit_rate": 0.42083071719592846,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 55.69433038951829
+      }
+    }
+  },
+  "cache8192_wahc": {
+    "config": {
+      "name": "cache8192_wahc",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 8192,
+      "eviction_policy": "wahc",
+      "workload_grouping": "label",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 0,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.5256065202005479,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 5.821639123235899
+      },
+      "all": {
+        "hit_rate": 0.2592509403680479,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 6.301483338510945
+      },
+      "coder": {
+        "hit_rate": 0.13017472234935284,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 16.96733155568112
+      },
+      "traceB": {
+        "hit_rate": 0.19596072904960735,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 2.143499486239134
+      },
+      "traceA": {
+        "hit_rate": 0.14279399823040226,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 8.957999860478743
+      },
+      "thinking": {
+        "hit_rate": 0.45489168045390177,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 54.494728106306866
+      }
+    }
+  },
+  "cache8192_wahc_none": {
+    "config": {
+      "name": "cache8192_wahc_none",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 8192,
+      "eviction_policy": "wahc",
+      "workload_grouping": "none",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 0,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.46318595603373736,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 5.620323236976541
+      },
+      "all": {
+        "hit_rate": 0.25131319616606956,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 6.169017977613706
+      },
+      "coder": {
+        "hit_rate": 0.14712594166842186,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 17.007049281962725
+      },
+      "traceB": {
+        "hit_rate": 0.1990164169512946,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 2.1187086207912817
+      },
+      "traceA": {
+        "hit_rate": 0.14367337839124522,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 8.896116943522802
+      },
+      "thinking": {
+        "hit_rate": 0.4624078241222382,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 52.73745859998744
+      }
+    }
+  },
+  "cache8192_wahc_prefix": {
+    "config": {
+      "name": "cache8192_wahc_prefix",
+      "workload": "mixed",
+      "block_size": 16,
+      "num_gpu_blocks": 8192,
+      "eviction_policy": "wahc",
+      "workload_grouping": "prefix",
+      "max_model_len": 32768,
+      "time_scale": 4.0,
+      "decode_ms": 2.5,
+      "prefill_ms_per_token": 0.0125,
+      "trace": "traces/mixed.json"
+    },
+    "num_failed": 0,
+    "num_preemptions": 0,
+    "workloads": {
+      "sharegpt": {
+        "hit_rate": 0.5284209952571801,
+        "prompt_tokens": 1210883,
+        "mean_latency_s": 5.920633219754226
+      },
+      "all": {
+        "hit_rate": 0.26106608470591625,
+        "prompt_tokens": 5694313,
+        "mean_latency_s": 6.433116601693177
+      },
+      "coder": {
+        "hit_rate": 0.14057603106456634,
+        "prompt_tokens": 1262918,
+        "mean_latency_s": 17.463657906845064
+      },
+      "traceB": {
+        "hit_rate": 0.1896241972955822,
+        "prompt_tokens": 1492299,
+        "mean_latency_s": 2.1951473160606065
+      },
+      "traceA": {
+        "hit_rate": 0.14275684132219763,
+        "prompt_tokens": 1291819,
+        "mean_latency_s": 9.200016846417846
+      },
+      "thinking": {
+        "hit_rate": 0.46244448823769346,
+        "prompt_tokens": 436394,
+        "mean_latency_s": 55.227727370755744
+      }
+    }
+  }
+}

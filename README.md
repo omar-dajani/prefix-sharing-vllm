@@ -201,3 +201,27 @@ python -m simulator_client.plot_workloads
 ```
 
 The runs go to `experiments/m3_task1/<workload>_<policy>`, the figures to `experiments/m3_task1/figures`. Besides the hit rates, `plot_workloads.py` describes each workload from its LRU run: the time between two uses of a block, how many times blocks are used, and how many reuses come from the same conversation. These count every use of a block, hit or not, so they don't depend on the policy.
+
+### Task 2: an eviction policy for the mixed workload
+
+`simulator_client/make_mixed_trace.py` mixes the four Bailian traces and ShareGPT into `traces/mixed.json`, with the workload's name in every entry. The client puts it in the request id (`traceB-conv12-turn0`). ShareGPT's start times and think times are drawn once and written into the trace, so every run sends the same requests.
+
+```
+python -m simulator_client.make_mixed_trace --output traces/mixed.json \
+    --sample 0.25 --sample-of thinking=0.5 --rate 0.4
+python -m simulator_client.sweep --experiment m3_task2 --trace-dir traces
+python -m simulator_client.plot_mixed --offline experiments/m3_task2/offline.json
+```
+
+That's about 4700 prompt tokens/s, like one workload in task 1. With twice that, the runs at 4x speed queued hundreds of requests: each engine step also takes about 7 ms of the server's own work, which `--time-scale` doesn't shorten, so at high load the server is slower than the simulated GPU. At this load nothing queues at 8192 blocks and more, and 2x speed gave the same hit rates (35.3% vs 35.0% with LRU and 16384 blocks). At 4096 blocks the running requests fill the cache and requests queue, so treat that size with care.
+
+The new policy is `--eviction-policy wahc`, workload-aware hyperbolic caching (`WorkloadAwareHyperbolicEvictor` in `vllm/core/evictor.py`):
+
+- A block that has been reused is worth `reuses / age`, as in hyperbolic caching (Blankstein et al., USENIX ATC 2017): a block used many times stays through a quiet spell, a block nobody uses any more slowly loses its value.
+- A block not reused yet is worth `p / (age + H)`, from its workload: `p` is the share of the workload's new blocks that are ever used again, `H` its typical time between two uses of a block. New blocks of a workload whose blocks are rarely used again, or only after a long time, go first.
+- `p` and `H` are learned while serving, from every use, also of blocks that were already evicted: a bounded history of content hashes remembers each block's uses.
+- An eviction looks at 64 random evictable blocks and drops the one worth the least.
+
+`VLLM_WORKLOAD_GROUPING` sets how the server tells the workload of a request (`vllm/core/workload.py`): `label` (default) reads it from the request id, `prefix` groups requests that start with the same 16 tokens, `none` puts all requests in one group.
+
+`simulator_client/offline_cache.py` replays a trace against a model of the cache in seconds, which is how the policy was designed. It also has Belady (the best possible, using the future), plain hyperbolic caching and the earlier tries (`walfu`). It leaves out that running requests hold their blocks, so it gets higher hit rates than vLLM when the cache is small (29.6% vs 25.9% for wahc at 8192 blocks, 37.8% for both at 16384).

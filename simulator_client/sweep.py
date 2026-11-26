@@ -4,11 +4,14 @@
     python -m simulator_client.sweep --list          # show the runs
     python -m simulator_client.sweep --only cache2048_lru cache2048_lfu
     python -m simulator_client.sweep --experiment m3_task1 --trace-dir traces
+    python -m simulator_client.sweep --experiment m3_task2 --trace-dir traces
 
 m2_task3 (the default) compares cache sizes, eviction policies and block
 sizes on the ShareGPT trace with the task 2 settings (1 conversation/s, 30 s
 think time). m3_task1 compares the eviction policies on each Qwen-Bailian
 workload, TRACE_DIR/<workload>.json, sent at the times in the trace.
+m3_task2 compares them and the workload-aware policy (wahc) on the mix of all
+workloads, TRACE_DIR/mixed.json (see make_mixed_trace.py).
 
 Both use 10 ms per step and 0.05 ms per prompt token. All times are divided by
 --time-scale so a run takes 1/k of the time. The order of the requests stays
@@ -60,10 +63,28 @@ def make_m3_task1_runs():
     }
 
 
+def make_m3_task2_runs():
+    """name -> (eviction policy, number of blocks, workload grouping).
+    8192 blocks is the main size, LRU, LFU and wahc also run at half and
+    double the size."""
+    runs = {}
+    for policy in POLICIES + ("wahc", ):
+        runs[f"cache8192_{policy}"] = (policy, 8192, "label")
+    runs["cache8192_wahc_prefix"] = ("wahc", 8192, "prefix")
+    # Ablation: one group for every request, so no workload information
+    runs["cache8192_wahc_none"] = ("wahc", 8192, "none")
+    for num_blocks in (4096, 16384):
+        for policy in ("lru", "lfu", "wahc"):
+            runs[f"cache{num_blocks}_{policy}"] = (policy, num_blocks,
+                                                   "label")
+    return runs
+
+
 RUNS = make_m2_task3_runs()
 EXPERIMENTS = {
     "m2_task3": (RUNS, "experiments/task3"),
     "m3_task1": (make_m3_task1_runs(), "experiments/m3_task1"),
+    "m3_task2": (make_m3_task2_runs(), "experiments/m3_task2"),
 }
 
 
@@ -73,6 +94,18 @@ def run_config(name, time_scale, experiment="m2_task3"):
         "decode_ms": DECODE_MS / time_scale,
         "prefill_ms_per_token": PREFILL_MS_PER_TOKEN / time_scale,
     }
+    if experiment == "m3_task2":
+        policy, num_blocks, grouping = EXPERIMENTS[experiment][0][name]
+        return {
+            "name": name,
+            "workload": "mixed",
+            "block_size": 16,
+            "num_gpu_blocks": num_blocks,
+            "eviction_policy": policy,
+            "workload_grouping": grouping,
+            "max_model_len": 32768,
+            **times,
+        }
     if experiment == "m3_task1":
         workload, policy = EXPERIMENTS[experiment][0][name]
         return {
@@ -128,6 +161,7 @@ def run_one(name, args, ports):
                TRACE=config["trace"],
                PORT=str(port),
                MAX_MODEL_LEN=str(config["max_model_len"]),
+               VLLM_WORKLOAD_GROUPING=config.get("workload_grouping", "label"),
                DECODE_MS=str(config["decode_ms"]),
                PREFILL_MS_PER_TOKEN=str(config["prefill_ms_per_token"]),
                SERVER_ARGS=(f"--block-size {config['block_size']} "

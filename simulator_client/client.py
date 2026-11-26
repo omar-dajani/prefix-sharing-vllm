@@ -63,8 +63,12 @@ def get_think_times(conversations, mean_think_time, seed):
 
 def get_request_id(entry):
     """Sent to the server, so its prefix cache stats can be matched to a
-    conversation and turn."""
-    return f"conv{entry['conversation_id']}-turn{entry['turn']}"
+    conversation and turn. A mixed trace also names the workload, which the
+    server's eviction policy can use."""
+    request_id = f"conv{entry['conversation_id']}-turn{entry['turn']}"
+    if "workload" in entry:
+        return f"{entry['workload']}-{request_id}"
+    return request_id
 
 
 async def send_request(session, url, model, entry, start):
@@ -103,6 +107,9 @@ async def run_conversation(session, url, model, turns, start_time,
             # before the previous response arrived.
             send_time = entry["send_time"] / time_scale
             await asyncio.sleep(max(0, send_time - (time.monotonic() - start)))
+        elif i > 0 and "think_time" in entry:
+            # The trace says how long the user thinks after the response
+            await asyncio.sleep(entry["think_time"] / time_scale)
         elif i > 0:
             await asyncio.sleep(think_times[i - 1])
         record = await send_request(session, url, model, entry, start)
